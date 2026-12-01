@@ -1,0 +1,180 @@
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+Object.assign(process.env, {
+  DATABASE_URL: "postgresql://user:password@localhost:5432/test",
+  DIRECT_URL: "postgresql://user:password@localhost:5432/test",
+  SESSION_SECRET: "test-session-secret-with-at-least-32-chars",
+  ASSIGNMENT_KEY: "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=",
+  ADMIN_PASSWORD: "test-admin-password",
+  ACCESS_CODE: "test-company-code",
+});
+
+const mockedDb = {
+  participant: {
+    findUnique: vi.fn(),
+    create: vi.fn(),
+    findMany: vi.fn(),
+    update: vi.fn(),
+  },
+  event: { update: vi.fn() },
+  loginAttempt: {
+    count: vi.fn(),
+    create: vi.fn(),
+    deleteMany: vi.fn(),
+  },
+  $transaction: vi.fn(),
+};
+
+const getEvent = vi.fn();
+const requireParticipant = vi.fn();
+const isAdmin = vi.fn();
+
+const sameOriginRequest = (url: string, init: RequestInit = {}) => new Request(`http://localhost${url}`, {
+  ...init,
+  headers: { Origin: "http://localhost", ...(init.headers ?? {}) },
+});
+
+vi.mock("@/lib/db", () => ({ db: mockedDb, getEvent }));
+vi.mock("@/lib/auth", () => ({ requireParticipant, isAdmin }));
+vi.mock("@/lib/session", () => ({ setParticipantSession: vi.fn() }));
+
+describe("regras das APIs", () => {
+  beforeEach(() => vi.clearAllMocks());
+
+  it("não revela antes de DRAWN", async () => {
+    requireParticipant.mockResolvedValue({ id: "p1" });
+    getEvent.mockResolvedValue({ status: "REGISTRATION", minGiftValue: 20 });
+    const { POST } = await import("@/app/api/draw/reveal/route");
+    const response = await POST(sameOriginRequest("/api/draw/reveal"));
+    expect(response.status).toBe(409);
+    expect(mockedDb.participant.findUnique).not.toHaveBeenCalled();
+  });
+
+  it("retorna 401 sem sessão de participante", async () => {
+    requireParticipant.mockResolvedValue(null);
+    const { POST } = await import("@/app/api/draw/reveal/route");
+    const response = await POST(sameOriginRequest("/api/draw/reveal"));
+    expect(response.status).toBe(401);
+    expect(response.headers.get("cache-control")).toBe("no-store");
+  });
+
+  it("retorna 401 no encerramento administrativo sem sessão", async () => {
+    isAdmin.mockResolvedValue(false);
+    const { POST } = await import("@/app/api/admin/close-registration/route");
+    expect((await POST(sameOriginRequest("/api/admin/close-registration"))).status).toBe(401);
+  });
+
+  it("não inclui ids de atribuição nem hashes na revelação", async () => {
+    process.env.ASSIGNMENT_KEY = "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=";
+    const { encryptAssignment } = await import("@/lib/assignment-crypto");
+    requireParticipant.mockResolvedValue({ id: "participant-a" });
+    getEvent.mockResolvedValue({ status: "DRAWN", minGiftValue: 20 });
+    mockedDb.participant.findUnique
+      .mockResolvedValueOnce({ id: "participant-a", giftToCiphertext: encryptAssignment("participant-b"), revealedAt: null })
+      .mockResolvedValueOnce({ id: "participant-b", name: "Bruno", categories: "[\"Games\"]", likes: "Jogos", dislikes: null, pinHash: "secret" });
+    const { POST } = await import("@/app/api/draw/reveal/route");
+    const body = await (await POST(sameOriginRequest("/api/draw/reveal"))).json();
+    expect(body.recipient).toEqual({ name: "Bruno", categories: ["Games"], likes: "Jogos", dislikes: null });
+    expect(JSON.stringify(body)).not.toContain("giftToId");
+    expect(JSON.stringify(body)).not.toContain("pinHash");
+  });
+
+  it("bloqueia login administrativo após cinco erros persistidos", async () => {
+    mockedDb.loginAttempt.count.mockResolvedValue(5);
+    const { POST } = await import("@/app/api/admin/login/route");
+    const response = await POST(sameOriginRequest("/api/admin/login", {
+      method: "POST",
+      body: JSON.stringify({ password: "senha-incorreta" }),
+    }));
+    expect(response.status).toBe(401);
+    expect(mockedDb.loginAttempt.create).not.toHaveBeenCalled();
+  });
+
+  it("rejeita mutações sem Origin válido", async () => {
+    const { POST } = await import("@/app/api/participants/route");
+    const response = await POST(new Request("http://localhost/api/participants", { method: "POST" }));
+    expect(response.status).toBe(403);
+  });
+
+  it("valida Origin com host direto, rejeita origem diferente e aceita host do proxy", async () => {
+    const { getClientIp, isSameOrigin } = await import("@/lib/http");
+    expect(isSameOrigin(new Request("https://app.example.com/api/test", { headers: { Origin: "https://app.example.com", Host: "app.example.com" } }))).toBe(true);
+    expect(isSameOrigin(new Request("https://app.example.com/api/test", { headers: { Origin: "https://evil.example.com", Host: "app.example.com" } }))).toBe(false);
+    expect(isSameOrigin(new Request("https://app.example.com/api/test", { headers: { Host: "app.example.com" } }))).toBe(false);
+    expect(isSameOrigin(new Request("http://internal:3000/api/test", { headers: { Origin: "https://preview.example.com", Host: "internal:3000", "x-forwarded-host": "preview.example.com", "x-forwarded-proto": "https" } }))).toBe(true);
+    expect(getClientIp(new Request("https://app.example.com/api/test", { headers: { "x-forwarded-for": "203.0.113.10, 10.0.0.1" } }))).toBe("203.0.113.10");
+  });
+
+  it("aceita a origem pública configurada", async () => {
+    process.env.NEXT_PUBLIC_APP_URL = "https://configured.example.com/";
+    const { isSameOrigin } = await import("@/lib/http");
+    expect(isSameOrigin(new Request("http://internal/api/test", { headers: { Origin: "https://configured.example.com", Host: "internal" } }))).toBe(true);
+    delete process.env.NEXT_PUBLIC_APP_URL;
+  });
+
+  it("bloqueia novos cadastros depois de DRAWN", async () => {
+    getEvent.mockResolvedValue({ status: "DRAWN" });
+    const { POST } = await import("@/app/api/participants/route");
+    const request = sameOriginRequest("/api/participants", { method: "POST", body: JSON.stringify({ name: "Ana Souza", categories: ["Livros"], likes: "", dislikes: "", pin: "123456", accessCode: "empresa" }) });
+    const response = await POST(request);
+    expect(response.status).toBe(409);
+    expect(mockedDb.participant.create).not.toHaveBeenCalled();
+  });
+
+  it("bloqueia edição depois de DRAWN", async () => {
+    requireParticipant.mockResolvedValue({ id: "participant-a" });
+    getEvent.mockResolvedValue({ status: "DRAWN" });
+    const { PATCH } = await import("@/app/api/participants/me/route");
+    const request = sameOriginRequest("/api/participants/me", {
+      method: "PATCH",
+      body: JSON.stringify({ name: "Ana Souza", categories: ["Livros"], likes: "Romances", dislikes: "" }),
+    });
+    const response = await PATCH(request);
+    expect(response.status).toBe(409);
+    expect(mockedDb.participant.update).not.toHaveBeenCalled();
+  });
+
+  it("usa a identidade da sessão e ignora participantId enviado pelo cliente", async () => {
+    requireParticipant.mockResolvedValue({ id: "participant-a" });
+    getEvent.mockResolvedValue({ status: "REGISTRATION" });
+    mockedDb.participant.update.mockResolvedValue({ name: "Ana Souza" });
+    const { PATCH } = await import("@/app/api/participants/me/route");
+    const request = sameOriginRequest("/api/participants/me", {
+      method: "PATCH",
+      body: JSON.stringify({ participantId: "participant-b", name: "Ana Souza", categories: ["Livros"], likes: "Romances", dislikes: "" }),
+    });
+    const response = await PATCH(request);
+    expect(response.status).toBe(200);
+    expect(mockedDb.participant.update).toHaveBeenCalledWith(expect.objectContaining({ where: { id: "participant-a" } }));
+  });
+
+  it("retorna 401 nas rotas de participante sem sessão", async () => {
+    requireParticipant.mockResolvedValue(null);
+    const { GET } = await import("@/app/api/participants/me/route");
+    expect((await GET()).status).toBe(401);
+  });
+
+  it("exige três participantes para encerrar", async () => {
+    isAdmin.mockResolvedValue(true);
+    getEvent.mockResolvedValue({ id: 1, status: "REGISTRATION" });
+    mockedDb.participant.findMany.mockResolvedValue([{ id: "p1" }, { id: "p2" }]);
+    const { POST } = await import("@/app/api/admin/close-registration/route");
+    const response = await POST(sameOriginRequest("/api/admin/close-registration"));
+    expect(response.status).toBe(409);
+    expect(mockedDb.$transaction).not.toHaveBeenCalled();
+  });
+
+  it("bloqueia após cinco erros persistidos", async () => {
+    mockedDb.loginAttempt.count.mockResolvedValue(5);
+    const { isLoginBlocked } = await import("@/lib/rate-limit");
+    await expect(isLoginBlocked({ nameKey: "ana", ip: "127.0.0.1" })).resolves.toBe(true);
+  });
+
+  it("usa limites diferentes para conta e IP", async () => {
+    const { isLoginBlocked } = await import("@/lib/rate-limit");
+    mockedDb.loginAttempt.count.mockReset().mockResolvedValueOnce(4).mockResolvedValueOnce(29);
+    await expect(isLoginBlocked({ nameKey: "ana", ip: "127.0.0.1" })).resolves.toBe(false);
+    mockedDb.loginAttempt.count.mockReset().mockResolvedValueOnce(4).mockResolvedValueOnce(30);
+    await expect(isLoginBlocked({ nameKey: "ana", ip: "127.0.0.1" })).resolves.toBe(true);
+  });
+});

@@ -1,0 +1,25 @@
+"use client";
+
+import { useCallback, useEffect, useState } from "react";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { LoaderCircle, LockKeyhole, RefreshCcw, Trash2 } from "lucide-react";
+
+type Participant = { id: string; name: string; revealed: boolean };
+type Status = { status: "REGISTRATION" | "DRAWN"; participantCount: number; minGiftValue: number };
+
+export function AdminClient() {
+  const router = useRouter();
+  const [status, setStatus] = useState<Status | null>(null); const [participants, setParticipants] = useState<Participant[]>([]); const [error, setError] = useState(""); const [message, setMessage] = useState(""); const [loading, setLoading] = useState(false);
+  const load = useCallback(async () => { const [statusResponse, participantResponse] = await Promise.all([fetch("/api/status", { cache: "no-store" }), fetch("/api/admin/participants", { cache: "no-store" })]); if (statusResponse.ok) setStatus(await statusResponse.json()); if (participantResponse.ok) setParticipants((await participantResponse.json()).participants); else if (participantResponse.status === 401) setError("Faça login para acessar o painel."); }, []);
+  useEffect(() => { void load(); }, [load]);
+  async function action(url: string, options?: RequestInit) { setLoading(true); setError(""); setMessage(""); const response = await fetch(url, options); const data = await response.json().catch(() => ({})); setLoading(false); if (!response.ok) { setError(data.error ?? "Não foi possível concluir a ação."); return null; } await load(); return data; }
+  async function closeRegistration() { await action("/api/admin/close-registration", { method: "POST" }); }
+  async function resetPin(id: string, name: string) { const data = await action(`/api/admin/participants/${id}/reset-pin`, { method: "POST" }); if (data?.pin) setMessage(`Novo PIN de ${name}: ${data.pin} (anote agora; ele não será exibido novamente).`); }
+  async function remove(id: string) { if (window.confirm("Remover este participante?")) await action(`/api/admin/participants/${id}`, { method: "DELETE" }); }
+  async function reset() { if (window.prompt('Digite RESETAR para reiniciar o evento.') === "RESETAR") await action("/api/admin/reset", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ confirmation: "RESETAR" }) }); }
+  async function logout() { await fetch("/api/auth/logout", { method: "POST" }); router.push("/"); router.refresh(); }
+  if (error === "Faça login para acessar o painel.") return <main className="center-page"><section className="glass-card narrow-card"><LockKeyhole size={30} className="accent-icon" /><h1>Área restrita</h1><p className="muted">Entre como administrador para continuar.</p><Link className="primary-button" href="/admin/login">Ir para login</Link></section></main>;
+  if (!status) return <main className="center-page"><LoaderCircle className="spin" size={28} /></main>;
+  return <main className="admin-shell"><div className="admin-header"><div><p className="eyebrow">Painel privado</p><h1>{status.status === "REGISTRATION" ? "Inscrições" : "Sorteio liberado"}</h1></div><div className="button-row"><button className="secondary-button" onClick={() => void load()}><RefreshCcw size={16} /> Atualizar</button><button className="secondary-button" onClick={() => void logout()}>Sair</button></div></div><div className="stats-grid"><div className="stat-card"><strong>{status.participantCount}</strong><span>inscritos</span></div><div className="stat-card"><strong>R$ {status.minGiftValue.toFixed(2).replace(".", ",")}</strong><span>valor mínimo</span></div><div className="stat-card"><strong>{participants.filter((item) => item.revealed).length}</strong><span>já revelaram</span></div></div>{error && <p className="form-error" role="alert">{error}</p>}{message && <p className="success-message" role="status">{message}</p>}<section className="glass-card admin-panel"><div className="panel-heading"><div><h2>Participantes</h2><p className="muted small">A relação de quem tirou quem nunca aparece neste painel.</p></div>{status.status === "REGISTRATION" && <button className="primary-button" disabled={loading || participants.length < 3} onClick={closeRegistration}>Encerrar e liberar sorteio</button>}</div>{participants.length === 0 ? <p className="empty-state">Nenhuma inscrição ainda.</p> : <div className="participant-list">{participants.map((participant) => <div className="participant-row" key={participant.id}><span>{participant.name}</span><span className={participant.revealed ? "status-pill done" : "status-pill"}>{participant.revealed ? "Revelou" : "Aguardando"}</span>{status.status === "REGISTRATION" && <div className="row-actions"><button title="Gerar novo PIN" onClick={() => void resetPin(participant.id, participant.name)}><LockKeyhole size={16} /></button><button title="Remover participante" onClick={() => void remove(participant.id)}><Trash2 size={16} /></button></div>}</div>)}</div>}</section><button className="danger-button" onClick={() => void reset()}>Reiniciar evento</button></main>;
+}

@@ -1,0 +1,50 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider  = "postgresql"
+  url      = env("DATABASE_URL")
+  directUrl = env("DIRECT_URL")
+}
+
+enum EventStatus {
+  REGISTRATION
+  DRAWN
+}
+
+model Event {
+  id           Int         @id @default(1)
+  status       EventStatus @default(REGISTRATION)
+  name         String      @default("Amigo Oculto da Empresa")
+  minGiftValue Int         @default(20)
+  eventDate    DateTime?
+  participants Participant[]
+}
+
+model Participant {
+  id         String       @id @default(cuid())
+  name       String
+  nameKey    String       @unique
+  pinHash    String
+  categories String
+  likes      String
+  dislikes   String?
+  giftToCiphertext String?
+  revealedAt DateTime?
+  createdAt  DateTime     @default(now())
+  eventId    Int          @default(1)
+  event      Event        @relation(fields: [eventId], references: [id], onDelete: Cascade)
+
+  @@index([eventId])
+}
+
+model LoginAttempt {
+  id        String   @id @default(cuid())
+  nameKey   String
+  ip        String
+  createdAt DateTime @default(now())
+
+  @@index([nameKey, createdAt])
+  @@index([ip, createdAt])
+}

@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { motion, useReducedMotion } from "framer-motion";
 import { Clock3, Gift, ShieldCheck, Sparkles, UserRound } from "lucide-react";
-import { ParticipantForm } from "@/components/forms/ParticipantForm";
+import { RegistrationWizard } from "@/components/forms/wizard/RegistrationWizard";
 import { ParticipantSessionCard, type SessionParticipant } from "@/components/ParticipantSessionCard";
 import { GiftBadge } from "@/components/ui/GiftBadge";
 import { Stepper } from "@/components/ui/Stepper";
@@ -31,9 +31,8 @@ export function HomeClient({ initialParticipant }: { initialParticipant: Session
           <p className="privacy-note"><ShieldCheck size={16} /> Seus dados só aparecem para quem sortear você.</p>
         </motion.section>
 
-        <motion.section className="ui-card form-card" initial={false} whileHover={reducedMotion ? undefined : { y: -3 }}>
-          <div className="card-heading"><div><span className="eyebrow">Sua vez</span><h2>Entre na brincadeira</h2><p>Leva menos de dois minutos.</p></div><span className="sparkle-orb"><Sparkles size={21} /></span></div>
-          <ParticipantForm onRegistered={(name) => router.push(`/entrar?cadastro=sucesso&nome=${encodeURIComponent(name)}`)} />
+        <motion.section className="ui-card form-card wizard-card" initial={false} aria-label="Entre na brincadeira: cadastro">
+          <RegistrationWizard onRegistered={(name) => router.push(`/entrar?cadastro=sucesso&nome=${encodeURIComponent(name)}`)} />
           <p className="form-footer">Já se cadastrou? <Link href="/entrar" className="text-link">Entrar com meu PIN</Link></p>
         </motion.section>
       </div>

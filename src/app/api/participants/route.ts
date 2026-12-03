@@ -3,7 +3,6 @@ import { timingSafeEqual } from "node:crypto";
 import { db, getEvent } from "@/lib/db";
 import { jsonError, readJson } from "@/lib/http";
 import { registerSchema, toParticipantInput } from "@/lib/validators";
-import { setParticipantSession } from "@/lib/session";
 import { MIN_GIFT_VALUE } from "@/lib/constants";
 import { env } from "@/lib/env";
 import { isSameOrigin } from "@/lib/http";
@@ -26,7 +25,6 @@ export async function POST(request: Request) {
     const participant = await db.participant.create({
       data: { ...toParticipantInput(parsed.data), pinHash: await bcrypt.hash(parsed.data.pin, 12) },
     });
-    await setParticipantSession(participant.id);
     return Response.json({ participant: { name: participant.name }, minGiftValue: MIN_GIFT_VALUE }, { status: 201 });
   } catch (error) {
     if (error instanceof Error && "code" in error && error.code === "P2002") {

@@ -26,6 +26,7 @@ model Participant {
   id         String       @id @default(cuid())
   name       String
   nameKey    String       @unique
+  avatar     String       @default("raposa")
   pinHash    String
   categories String
   likes      String

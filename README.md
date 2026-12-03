@@ -61,6 +61,20 @@ npm run build
 
 O painel nunca retorna a relação entre presenteador e presenteado. Um novo PIN gerado é exibido apenas na resposta da ação administrativa; anote-o imediatamente.
 
+## Navegação por estado de sessão
+
+As sessões de participante e administrador usam cookies independentes. A tabela documenta os guards de página; **sem redirecionamento** significa que a tela abre normalmente e decide seu conteúdo localmente.
+
+| Rota | Nenhuma sessão | Participante | Admin | Participante + admin |
+|---|---|---|---|---|
+| `/` | Home com cadastro | Home com cartão “Você já está dentro” | Home com cadastro | Home com cartão “Você já está dentro” |
+| `/entrar` | Login | Cartão com avatar, nome e ações | Login | Cartão com avatar, nome e ações |
+| `/sorteio` | `/entrar?erro=sem-sessao` | Sorteio | `/entrar?erro=sem-sessao` | Sorteio |
+| `/admin` | `/admin/login` | `/admin/login` | Painel admin | Painel admin |
+| `/admin/login` | Login admin | Login admin | `/admin` | `/admin` |
+
+O guard de `/admin` consulta somente o cookie administrativo; o cookie de participante não concede acesso. Os logouts também são separados: `/api/auth/logout` remove apenas a sessão de participante e `/api/admin/logout` remove apenas a sessão de admin. O participante vai para a home ao sair; o administrador volta para `/admin/login`.
+
 ## Segurança e privacidade
 
 - PINs de seis dígitos são armazenados com bcrypt.
@@ -92,6 +106,26 @@ default-src 'self'; script-src 'self' 'nonce-<nonce>' 'strict-dynamic' 'unsafe-e
 ```
 
 Para conferir a hidratação, execute `npm run dev`, abra `/` e `/admin/login`, abra o DevTools na aba **Console** e recarregue as páginas. Não devem aparecer mensagens `Executing inline script violates ... Content Security Policy` nem erros de conexão do `react-server-dom-webpack`. Na aba **Network**, selecione o documento HTML e confirme um `Content-Security-Policy` com `nonce-<valor>`; o valor deve mudar em um novo recarregamento.
+
+## Se o sorteio falhar
+
+Se `/sorteio` mostrar erro de sessão, status ou revelação, pare o servidor de desenvolvimento e execute:
+
+```bash
+npx prisma generate
+```
+
+Depois apague a pasta `.next`, reinicie o servidor com `npm run dev` e confira o estado do banco:
+
+```bash
+npx prisma migrate status
+```
+
+O aplicativo redireciona sessões expiradas para `/entrar` com a mensagem “Sua sessão expirou. Entre novamente.” Falhas temporárias de status ou revelação exibem uma mensagem em português e o botão **Tentar novamente**.
+
+### Sessão expirada
+
+Se aparecer a mensagem “Sua sessão expirou. Entre novamente.” ou houver respostas `401` em `/api/participants/me`, a sessão local pode estar obsoleta após reiniciar o evento, remover um participante ou trocar o banco. Apague os cookies do `localhost` no navegador e entre de novo com seu nome e PIN.
 
 ## Deploy na Vercel com Neon
 

@@ -14,6 +14,7 @@ const mockedDb = {
     findUnique: vi.fn(),
     create: vi.fn(),
     findMany: vi.fn(),
+    count: vi.fn(),
     update: vi.fn(),
   },
   event: { update: vi.fn() },
@@ -26,8 +27,14 @@ const mockedDb = {
 };
 
 const getEvent = vi.fn();
-const requireParticipant = vi.fn();
+const getSessionParticipant = vi.fn();
+const requireParticipant = getSessionParticipant;
+const sessionInvalidResponse = vi.fn(() => Response.json({ code: "SESSION_INVALID" }, { status: 401, headers: { "Cache-Control": "no-store", "Set-Cookie": "amigo-oculto-session=; Max-Age=0; Path=/" } }));
 const isAdmin = vi.fn();
+const setParticipantSession = vi.fn();
+const clearParticipantSession = vi.fn();
+const clearAdminSession = vi.fn();
+const expireParticipantCookie = vi.fn((response: Response) => { response.headers.set("Set-Cookie", "amigo-oculto-session=; Max-Age=0; Path=/"); return response; });
 
 const sameOriginRequest = (url: string, init: RequestInit = {}) => new Request(`http://localhost${url}`, {
   ...init,
@@ -35,8 +42,8 @@ const sameOriginRequest = (url: string, init: RequestInit = {}) => new Request(`
 });
 
 vi.mock("@/lib/db", () => ({ db: mockedDb, getEvent }));
-vi.mock("@/lib/auth", () => ({ requireParticipant, isAdmin }));
-vi.mock("@/lib/session", () => ({ setParticipantSession: vi.fn() }));
+vi.mock("@/lib/auth", () => ({ getSessionParticipant, requireParticipant, sessionInvalidResponse, isAdmin }));
+vi.mock("@/lib/session", () => ({ setParticipantSession, clearParticipantSession, clearAdminSession, expireParticipantCookie }));
 
 describe("regras das APIs", () => {
   beforeEach(() => vi.clearAllMocks());
@@ -56,6 +63,53 @@ describe("regras das APIs", () => {
     const response = await POST(sameOriginRequest("/api/draw/reveal"));
     expect(response.status).toBe(401);
     expect(response.headers.get("cache-control")).toBe("no-store");
+    expect(await response.json()).toEqual({ code: "SESSION_INVALID" });
+    expect(response.headers.get("set-cookie")).toContain("Max-Age=0");
+  });
+
+  it("encerra somente a sessao de participante", async () => {
+    const { POST } = await import("@/app/api/auth/logout/route");
+    const response = await POST(sameOriginRequest("/api/auth/logout", { method: "POST" }));
+    expect(response.status).toBe(200);
+    expect(expireParticipantCookie).toHaveBeenCalledOnce();
+    expect(clearAdminSession).not.toHaveBeenCalled();
+  });
+
+  it("encerra somente a sessao de admin", async () => {
+    const { POST } = await import("@/app/api/admin/logout/route");
+    const response = await POST(sameOriginRequest("/api/admin/logout", { method: "POST" }));
+    expect(response.status).toBe(200);
+    expect(clearAdminSession).toHaveBeenCalledOnce();
+    expect(clearParticipantSession).not.toHaveBeenCalled();
+  });
+
+  it("retorna 401 ao consultar meu resultado sem sessão", async () => {
+    requireParticipant.mockResolvedValue(null);
+    const { GET } = await import("@/app/api/draw/me/route");
+    const response = await GET();
+    expect(response.status).toBe(401);
+    expect(response.headers.get("cache-control")).toBe("no-store");
+    expect(await response.json()).toEqual({ code: "SESSION_INVALID" });
+    expect(response.headers.get("set-cookie")).toContain("Max-Age=0");
+  });
+
+  it("retorna status público sem sessão", async () => {
+    getEvent.mockResolvedValue({ status: "REGISTRATION", minGiftValue: 20 });
+    mockedDb.participant.count.mockResolvedValue(4);
+    const { GET } = await import("@/app/api/status/route");
+    const response = await GET();
+    expect(response.status).toBe(200);
+    expect(await response.json()).toEqual({ status: "REGISTRATION", participantCount: 4, minGiftValue: 20 });
+  });
+
+  it("retorna erro genérico sem vazar detalhes em falha do status", async () => {
+    getEvent.mockRejectedValue(Object.assign(new Error("detalhes privados do Prisma"), { code: "P2025" }));
+    const { GET } = await import("@/app/api/status/route");
+    const response = await GET();
+    const body = await response.json();
+    expect(response.status).toBe(500);
+    expect(body).toEqual({ error: "Não foi possível consultar o status agora." });
+    expect(JSON.stringify(body)).not.toContain("Prisma");
   });
 
   it("retorna 401 no encerramento administrativo sem sessão", async () => {
@@ -71,10 +125,13 @@ describe("regras das APIs", () => {
     getEvent.mockResolvedValue({ status: "DRAWN", minGiftValue: 20 });
     mockedDb.participant.findUnique
       .mockResolvedValueOnce({ id: "participant-a", giftToCiphertext: encryptAssignment("participant-b"), revealedAt: null })
-      .mockResolvedValueOnce({ id: "participant-b", name: "Bruno", categories: "[\"Games\"]", likes: "Jogos", dislikes: null, pinHash: "secret" });
+      .mockResolvedValueOnce({ id: "participant-b", name: "Bruno", avatar: "panda", categories: "[\"Games\"]", likes: "Jogos", dislikes: null, pinHash: "secret" });
     const { POST } = await import("@/app/api/draw/reveal/route");
     const body = await (await POST(sameOriginRequest("/api/draw/reveal"))).json();
-    expect(body.recipient).toEqual({ name: "Bruno", categories: ["Games"], likes: "Jogos", dislikes: null });
+    const { revealResponseSchema } = await import("@/lib/reveal-schema");
+    expect(revealResponseSchema.safeParse(body).success).toBe(true);
+    expect(body.recipient).toEqual({ name: "Bruno", avatar: "panda", categories: ["Games"], likes: "Jogos", dislikes: null });
+    expect(Object.keys(body.recipient).sort()).toEqual(["avatar", "categories", "dislikes", "likes", "name"]);
     expect(JSON.stringify(body)).not.toContain("giftToId");
     expect(JSON.stringify(body)).not.toContain("pinHash");
   });
@@ -134,6 +191,26 @@ describe("regras das APIs", () => {
     expect(mockedDb.participant.update).not.toHaveBeenCalled();
   });
 
+  it("conclui cadastro sem criar sessão automaticamente", async () => {
+    getEvent.mockResolvedValue({ status: "REGISTRATION" });
+    mockedDb.participant.create.mockResolvedValue({ name: "Ana Souza" });
+    const { POST } = await import("@/app/api/participants/route");
+    const request = sameOriginRequest("/api/participants", { method: "POST", body: JSON.stringify({ name: "Ana Souza", avatar: "panda", categories: ["Livros"], likes: "Romances", dislikes: "", pin: "123456", accessCode: "test-company-code" }) });
+    const response = await POST(request);
+    expect(response.status).toBe(201);
+    expect(setParticipantSession).not.toHaveBeenCalled();
+    expect(mockedDb.participant.create).toHaveBeenCalledWith(expect.objectContaining({ data: expect.objectContaining({ avatar: "panda" }) }));
+  });
+
+  it("não expõe avatares no painel administrativo", async () => {
+    isAdmin.mockResolvedValue(true);
+    mockedDb.participant.findMany.mockResolvedValue([{ id: "p1", name: "Ana", avatar: "panda", revealedAt: null }]);
+    const { GET } = await import("@/app/api/admin/participants/route");
+    const body = await (await GET()).json();
+    expect(body.participants).toEqual([{ id: "p1", name: "Ana", revealed: false }]);
+    expect(JSON.stringify(body)).not.toContain("panda");
+  });
+
   it("usa a identidade da sessão e ignora participantId enviado pelo cliente", async () => {
     requireParticipant.mockResolvedValue({ id: "participant-a" });
     getEvent.mockResolvedValue({ status: "REGISTRATION" });
@@ -151,7 +228,10 @@ describe("regras das APIs", () => {
   it("retorna 401 nas rotas de participante sem sessão", async () => {
     requireParticipant.mockResolvedValue(null);
     const { GET } = await import("@/app/api/participants/me/route");
-    expect((await GET()).status).toBe(401);
+    const response = await GET();
+    expect(response.status).toBe(401);
+    expect(await response.json()).toEqual({ code: "SESSION_INVALID" });
+    expect(response.headers.get("set-cookie")).toContain("Max-Age=0");
   });
 
   it("exige três participantes para encerrar", async () => {
@@ -176,5 +256,13 @@ describe("regras das APIs", () => {
     await expect(isLoginBlocked({ nameKey: "ana", ip: "127.0.0.1" })).resolves.toBe(false);
     mockedDb.loginAttempt.count.mockReset().mockResolvedValueOnce(4).mockResolvedValueOnce(30);
     await expect(isLoginBlocked({ nameKey: "ana", ip: "127.0.0.1" })).resolves.toBe(true);
+  });
+
+  it("retorna 200 para sessÃ£o vÃ¡lida em participants/me", async () => {
+    requireParticipant.mockResolvedValue({ name: "Ana", avatar: "panda", categories: "[\"Livros\"]", likes: "Romances", dislikes: null });
+    const { GET } = await import("@/app/api/participants/me/route");
+    const response = await GET();
+    expect(response.status).toBe(200);
+    expect((await response.json()).participant.name).toBe("Ana");
   });
 });

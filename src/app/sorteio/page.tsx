@@ -1,6 +1,21 @@
 import { DrawClient } from "@/components/draw/DrawClient";
+import { getSessionParticipant } from "@/lib/auth";
+import { hasParticipantSessionCookie } from "@/lib/session";
+import { resolveParticipantSessionRedirect } from "@/lib/routes";
+import type { AvatarKey } from "@/lib/constants";
+import type { ParticipantProfile } from "@/components/forms/ParticipantForm";
+import { redirect } from "next/navigation";
 
 export const dynamic = "force-dynamic";
 export const revalidate = 0;
 
-export default function DrawPage() { return <DrawClient />; }
+export default async function DrawPage() {
+  const [participant, hasCookie] = await Promise.all([getSessionParticipant(), hasParticipantSessionCookie()]);
+  if (!participant) {
+    const staleRedirect = resolveParticipantSessionRedirect(hasCookie, false);
+    if (staleRedirect) redirect(staleRedirect);
+    redirect("/entrar?erro=sem-sessao");
+  }
+  const initialProfile: ParticipantProfile = { name: participant.name, avatar: participant.avatar as AvatarKey, categories: JSON.parse(participant.categories) as string[], likes: participant.likes, dislikes: participant.dislikes ?? "" };
+  return <DrawClient initialProfile={initialProfile} />;
+}

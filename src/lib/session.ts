@@ -1,4 +1,5 @@
 import { cookies } from "next/headers";
+import { NextResponse } from "next/server";
 import { SignJWT, jwtVerify } from "jose";
 import { ADMIN_SESSION_COOKIE, SESSION_COOKIE } from "./constants";
 import { env } from "./env";
@@ -44,6 +45,15 @@ const participantCookieOptions = {
 
 const adminCookieOptions = { ...participantCookieOptions, maxAge: 60 * 60 * 8 };
 
+export async function hasParticipantSessionCookie() {
+  return Boolean((await cookies()).get(SESSION_COOKIE)?.value);
+}
+
+export function expireParticipantCookie(response: NextResponse) {
+  response.cookies.set(SESSION_COOKIE, "", { ...participantCookieOptions, maxAge: 0 });
+  return response;
+}
+
 export async function setParticipantSession(participantId: string) {
   (await cookies()).set(SESSION_COOKIE, await createToken({ kind: "participant", participantId }, "7d"), participantCookieOptions);
 }
@@ -62,8 +72,12 @@ export async function getAdminSession() {
   return session?.kind === "admin" ? session : null;
 }
 
-export async function clearSessions() {
+export async function clearParticipantSession() {
   const store = await cookies();
-  store.delete(SESSION_COOKIE);
-  store.delete(ADMIN_SESSION_COOKIE);
+  store.set(SESSION_COOKIE, "", { ...participantCookieOptions, maxAge: 0 });
+}
+
+export async function clearAdminSession() {
+  const store = await cookies();
+  store.set(ADMIN_SESSION_COOKIE, "", { ...adminCookieOptions, maxAge: 0 });
 }

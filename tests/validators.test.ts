@@ -11,6 +11,10 @@ describe("validação de participante", () => {
     expect(registerSchema.safeParse(valid).success).toBe(true);
   });
 
+  it("rejeita avatar fora da lista fechada", () => {
+    expect(registerSchema.safeParse({ ...valid, avatar: "dragao" }).success).toBe(false);
+  });
+
   it("aceita gostos livres sem categoria", () => {
     expect(registerSchema.safeParse({ ...valid, categories: [], likes: "Café especial" }).success).toBe(true);
   });

@@ -10,6 +10,12 @@ export function noStoreError(message: string, status = 400) {
   return noStoreJson({ error: message }, status);
 }
 
+export function logRouteError(route: string, error: unknown) {
+  const name = error instanceof Error ? error.name : "UnknownError";
+  const code = typeof error === "object" && error !== null && "code" in error && typeof error.code === "string" ? error.code : undefined;
+  console.error("[api error]", { route, name, ...(code ? { code } : {}) });
+}
+
 export async function readJson(request: Request) {
   try {
     return await request.json();

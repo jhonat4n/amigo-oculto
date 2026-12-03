@@ -1,3 +1,13 @@
+import { LockKeyhole } from "lucide-react";
 import { AdminLoginForm } from "@/components/forms/AdminLoginForm";
+import { Card } from "@/components/ui/Card";
+import { ScreenHeader } from "@/components/ui/ScreenHeader";
+import { getAdminSession } from "@/lib/session";
+import { resolveRoute } from "@/lib/routes";
+import { redirect } from "next/navigation";
 
-export default function AdminLoginPage() { return <main className="center-page"><section className="glass-card narrow-card"><p className="eyebrow">Área restrita</p><h1>Login do administrador</h1><p className="muted">Acesso somente para quem organiza o sorteio.</p><AdminLoginForm /></section></main>; }
+export default async function AdminLoginPage() {
+  const destination = resolveRoute("/admin/login", false, Boolean(await getAdminSession()));
+  if (destination) redirect(destination);
+  return <main className="auth-shell"><ScreenHeader backHref="/" className="auth-topbar" /><Card className="auth-card"><div className="auth-icon"><LockKeyhole size={22} /></div><span className="eyebrow">Área restrita</span><h1>Login do administrador</h1><p className="muted intro-copy">Acesso somente para quem organiza o sorteio.</p><AdminLoginForm /></Card></main>;
+}

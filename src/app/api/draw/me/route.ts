@@ -1,16 +1,22 @@
 import { db, getEvent } from "@/lib/db";
-import { requireParticipant } from "@/lib/auth";
-import { noStoreError, noStoreJson } from "@/lib/http";
+import { getSessionParticipant, sessionInvalidResponse } from "@/lib/auth";
+import { logRouteError, noStoreError, noStoreJson } from "@/lib/http";
 import { decryptAssignment } from "@/lib/assignment-crypto";
+import { makeRevealResponse } from "@/lib/reveal-schema";
 
 export async function GET() {
-  const participant = await requireParticipant();
-  if (!participant) return noStoreError("Faça login para consultar seu resultado.", 401);
-  const event = await getEvent();
-  if (event.status !== "DRAWN") return noStoreJson({ revealed: false, status: event.status });
-  const current = await db.participant.findUnique({ where: { id: participant.id } });
-  if (!current?.revealedAt || !current.giftToCiphertext) return noStoreJson({ revealed: false, status: event.status });
-  const recipient = await db.participant.findUnique({ where: { id: decryptAssignment(current.giftToCiphertext) } });
-  if (!recipient) return noStoreError("Seu resultado ainda não está disponível.", 404);
-  return noStoreJson({ revealed: true, recipient: { name: recipient.name, categories: JSON.parse(recipient.categories), likes: recipient.likes, dislikes: recipient.dislikes }, minGiftValue: event.minGiftValue });
+  try {
+    const participant = await getSessionParticipant();
+    if (!participant) return sessionInvalidResponse();
+    const event = await getEvent();
+    if (event.status !== "DRAWN") return noStoreJson({ revealed: false, status: event.status });
+    const current = await db.participant.findUnique({ where: { id: participant.id }, select: { id: true, giftToCiphertext: true, revealedAt: true } });
+    if (!current?.revealedAt || !current.giftToCiphertext) return noStoreJson({ revealed: false, status: event.status });
+    const recipient = await db.participant.findUnique({ where: { id: decryptAssignment(current.giftToCiphertext) }, select: { name: true, avatar: true, categories: true, likes: true, dislikes: true } });
+    if (!recipient) return noStoreError("Seu resultado ainda não está disponível.", 404);
+    return noStoreJson(makeRevealResponse({ name: recipient.name, avatar: recipient.avatar, categories: JSON.parse(recipient.categories) as string[], likes: recipient.likes, dislikes: recipient.dislikes }, event.minGiftValue));
+  } catch (error) {
+    logRouteError("/api/draw/me", error);
+    return noStoreError("Não foi possível consultar seu resultado agora.", 500);
+  }
 }

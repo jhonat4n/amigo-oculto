@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { CATEGORIES, PIN_LENGTH } from "./constants";
+import { AVATAR_KEYS, CATEGORIES, PIN_LENGTH } from "./constants";
 import { cleanText, normalizeName } from "./sanitize";
 
 const textField = (max: number) =>
@@ -7,6 +7,7 @@ const textField = (max: number) =>
 
 const participantFields = {
     name: z.string().trim().min(2, "Informe seu nome.").max(60, "O nome deve ter no máximo 60 caracteres."),
+    avatar: z.enum(AVATAR_KEYS).default("raposa"),
     categories: z.array(z.enum(CATEGORIES)).max(CATEGORIES.length),
     likes: textField(300),
     dislikes: z.string().max(300).optional().transform((value) => (value ? cleanText(value) : "")),
@@ -41,10 +42,11 @@ export const adminLoginSchema = z.object({ password: z.string().min(1) });
 
 export const resetSchema = z.object({ confirmation: z.literal("RESETAR") });
 
-export function toParticipantInput(input: { name: string; categories: string[]; likes: string; dislikes?: string }) {
+export function toParticipantInput(input: { name: string; avatar: string; categories: string[]; likes: string; dislikes?: string }) {
   return {
     name: cleanText(input.name),
     nameKey: normalizeName(input.name),
+    avatar: input.avatar,
     categories: JSON.stringify(input.categories),
     likes: input.likes,
     dislikes: input.dislikes || null,

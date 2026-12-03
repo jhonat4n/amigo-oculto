@@ -2,55 +2,175 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useCallback, useEffect, useState } from "react";
-import { motion } from "framer-motion";
+import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
+import { motion, useReducedMotion } from "framer-motion";
 import confetti from "canvas-confetti";
-import { Gift, LoaderCircle, Pencil, Sparkles } from "lucide-react";
-import { ParticipantForm } from "@/components/forms/ParticipantForm";
+import { ArrowRight, Gift, LogOut, Pencil, RefreshCw, Sparkles } from "lucide-react";
+import { Avatar } from "@/components/avatars";
+import { ParticipantForm, type ParticipantProfile } from "@/components/forms/ParticipantForm";
+import { Alert } from "@/components/ui/Alert";
+import { Button } from "@/components/ui/Button";
+import { Card } from "@/components/ui/Card";
 import { GiftBadge } from "@/components/ui/GiftBadge";
+import { ScreenHeader } from "@/components/ui/ScreenHeader";
+import { Skeleton } from "@/components/ui/Skeleton";
+import { payloadKeys, resolveRevealResponse } from "@/lib/draw-reveal";
+import { displayName } from "@/lib/display";
+import { revealResponseSchema, type RevealRecipient } from "@/lib/reveal-schema";
 
 type Status = { status: "REGISTRATION" | "DRAWN"; participantCount: number; minGiftValue: number };
-type Recipient = { name: string; categories: string[]; likes: string; dislikes: string | null };
+type Recipient = RevealRecipient;
 
-export function DrawClient() {
+export function DrawClient({ initialProfile }: { initialProfile: ParticipantProfile }) {
   const router = useRouter();
+  const reducedMotion = useReducedMotion();
   const [status, setStatus] = useState<Status | null>(null);
-  const [profile, setProfile] = useState<{ name: string; categories: string[]; likes: string; dislikes: string } | null>(null);
+  const profile = initialProfile;
   const [recipient, setRecipient] = useState<Recipient | null>(null);
   const [editing, setEditing] = useState(false);
   const [revealing, setRevealing] = useState(false);
+  const [showRevealAnimation, setShowRevealAnimation] = useState(false);
   const [error, setError] = useState("");
+  const [loadError, setLoadError] = useState("");
+  const revealAnimationTimer = useRef<number | null>(null);
 
-  const load = useCallback(async () => {
-    const response = await fetch("/api/status", { cache: "no-store" });
-    if (response.ok) setStatus(await response.json());
-    const me = await fetch("/api/participants/me", { cache: "no-store" });
-    if (me.ok) setProfile((await me.json()).participant);
-    const draw = await fetch("/api/draw/me", { cache: "no-store" });
-    if (draw.ok) { const data = await draw.json(); if (data.revealed) setRecipient(data.recipient); }
+  const redirectToLogin = useCallback(() => {
+    router.replace("/entrar?erro=sessao-expirada");
+  }, [router]);
+
+  useEffect(() => () => {
+    if (revealAnimationTimer.current !== null) window.clearTimeout(revealAnimationTimer.current);
   }, []);
 
-  useEffect(() => { void load(); const timer = window.setInterval(() => void load(), 10000); return () => window.clearInterval(timer); }, [load]);
+  const load = useCallback(async () => {
+    try {
+      const [statusResponse, drawResponse] = await Promise.all([
+        fetch("/api/status", { cache: "no-store", credentials: "same-origin" }),
+        fetch("/api/draw/me", { cache: "no-store", credentials: "same-origin" }),
+      ]);
+      if (statusResponse.status === 401 || drawResponse.status === 401) {
+        redirectToLogin();
+        return;
+      }
+      if (statusResponse.status >= 500 || drawResponse.status >= 500) throw new Error("server");
+      if (!statusResponse.ok) throw new Error("status");
+      setStatus(await statusResponse.json());
+      if (drawResponse.ok) {
+        const data = await drawResponse.json();
+        if (data.revealed) {
+          const parsed = revealResponseSchema.safeParse(data);
+          if (!parsed.success) {
+            console.warn("[draw reveal] chaves recebidas", payloadKeys(data));
+            setLoadError("Não foi possível exibir seu amigo oculto. Tente novamente.");
+            return;
+          }
+          setRecipient(parsed.data.recipient);
+        } else {
+          setRecipient(null);
+        }
+      }
+      setLoadError("");
+    } catch (loadFailure) {
+      setLoadError(loadFailure instanceof Error && loadFailure.message === "server" ? "O serviço está temporariamente indisponível. Tente novamente." : "Não foi possível atualizar seu sorteio agora.");
+    }
+  }, [redirectToLogin]);
+
+  useEffect(() => {
+    void load();
+    const timer = window.setInterval(() => void load(), 10000);
+    return () => window.clearInterval(timer);
+  }, [load]);
 
   async function reveal() {
-    setError(""); setRevealing(true);
-    const response = await fetch("/api/draw/reveal", { method: "POST" });
-    const data = await response.json().catch(() => ({}));
-    if (!response.ok) { setRevealing(false); setError(data.error ?? "Não foi possível revelar agora."); return; }
-    window.setTimeout(() => { setRecipient(data.recipient); setRevealing(false); void confetti({ particleCount: 150, spread: 80, origin: { y: 0.62 } }); }, 3000);
+    setError("");
+    setRevealing(true);
+    setShowRevealAnimation(!reducedMotion);
+    if (revealAnimationTimer.current !== null) window.clearTimeout(revealAnimationTimer.current);
+    if (!reducedMotion) revealAnimationTimer.current = window.setTimeout(() => setShowRevealAnimation(false), 3000);
+
+    try {
+      const response = await fetch("/api/draw/reveal", { method: "POST", credentials: "same-origin" });
+      const data = await response.json().catch(() => null);
+      const decision = resolveRevealResponse(response.status, data);
+      if (decision.kind === "redirect") {
+        redirectToLogin();
+        return;
+      }
+      if (decision.kind === "error") {
+        if (decision.errorKind === "parse") console.warn("[draw reveal] chaves recebidas", payloadKeys(data));
+        setError(decision.message);
+        return;
+      }
+
+      const parsed = revealResponseSchema.safeParse(data);
+      if (!parsed.success) {
+        console.warn("[draw reveal] chaves recebidas", payloadKeys(data));
+        setError("Não foi possível exibir seu amigo oculto. Tente novamente.");
+        return;
+      }
+
+      // O resultado é o estado principal; a animação e o confete são apenas decoração.
+      setRecipient(parsed.data.recipient);
+      setShowRevealAnimation(false);
+      if (!reducedMotion) {
+        queueMicrotask(() => {
+          try {
+            const styles = getComputedStyle(document.documentElement);
+            const confettiRun = confetti({ particleCount: 130, spread: 76, origin: { y: 0.62 }, colors: [styles.getPropertyValue("--primary").trim(), styles.getPropertyValue("--accent").trim(), styles.getPropertyValue("--confetti-soft").trim()] });
+            if (confettiRun) void confettiRun.catch(() => undefined);
+          } catch {
+            // O confete nunca pode impedir a exibição do resultado.
+          }
+        });
+      }
+    } catch {
+      setError("Não foi possível conectar ao servidor. Tente novamente.");
+    } finally {
+      setRevealing(false);
+      setShowRevealAnimation(false);
+      if (revealAnimationTimer.current !== null) {
+        window.clearTimeout(revealAnimationTimer.current);
+        revealAnimationTimer.current = null;
+      }
+    }
   }
 
   async function logout() {
-    await fetch("/api/auth/logout", { method: "POST" });
-    router.push("/");
-    router.refresh();
+    const response = await fetch("/api/auth/logout", { method: "POST", credentials: "same-origin", cache: "no-store" });
+    if (response.ok) window.location.assign("/");
   }
 
-  if (!status) return <main className="center-page"><LoaderCircle className="spin" size={28} aria-label="Carregando" /></main>;
-  if (!profile) return <main className="center-page"><section className="glass-card narrow-card"><Sparkles size={30} className="accent-icon" /><h1>Vamos encontrar seu cadastro</h1><p className="muted">Você pode participar pela página inicial ou entrar com seu nome e PIN.</p><div className="button-row"><Link className="primary-button" href="/">Cadastrar</Link><Link className="secondary-button" href="/entrar">Entrar</Link></div></section></main>;
-  if (recipient) return <main className="center-page"><section className="glass-card result-card" aria-live="polite"><p className="eyebrow">Seu amigo oculto é</p><h1>{recipient.name}</h1><div className="result-details"><Detail title="Categorias" value={recipient.categories.join(" · ")} /><Detail title="Gosta de" value={recipient.likes || "Não informou"} /><Detail title="Prefere evitar" value={recipient.dislikes || "Nada informado"} /></div><GiftBadge value={status.minGiftValue} /><p className="muted small center">Guarde este resultado com carinho. Ele fica disponível sempre que você entrar.</p><button className="secondary-button full-button" onClick={() => void logout()}>Sair</button></section></main>;
-  if (status.status === "REGISTRATION") return <main className="center-page"><section className="glass-card narrow-card"><div className="waiting-icon"><Gift size={28} /></div><p className="eyebrow">Inscrições abertas</p><h1>Está tudo certo, {profile.name.split(" ")[0]}.</h1><p className="muted">Estamos esperando mais pessoas entrarem. O sorteio será liberado pelo administrador quando chegar a hora.</p><div className="count-card"><strong>{status.participantCount}</strong><span>pessoas inscritas</span></div><GiftBadge value={status.minGiftValue} /><button className="secondary-button full-button" onClick={() => setEditing((value) => !value)}><Pencil size={16} /> {editing ? "Fechar edição" : "Editar meu perfil"}</button>{editing && <div className="edit-panel"><ParticipantForm edit initial={profile} onSaved={() => { setEditing(false); void load(); }} /></div>}</section></main>;
-  return <main className="center-page"><section className="glass-card narrow-card suspense-card"><div className="waiting-icon"><Sparkles size={28} /></div><p className="eyebrow">Chegou a hora</p><h1>Seu amigo oculto está pronto.</h1><p className="muted">Prepare-se para descobrir uma pessoa especial.</p>{error && <p className="form-error" role="alert">{error}</p>}{revealing ? <div className="reveal-animation" aria-live="polite"><motion.div initial={{ rotateY: 0, opacity: 1 }} animate={{ rotateY: [0, 180, 360], opacity: 1 }} transition={{ duration: 1, repeat: 2 }} className="mystery-card">?</motion.div><p>Revelando seu presente…</p></div> : <button className="primary-button full-button" onClick={reveal}>Sortear meu amigo oculto</button>}<GiftBadge value={status.minGiftValue} /></section></main>;
+  if (!status && loadError) return <DrawShell><Card className="state-card"><RetryNotice message={loadError} onRetry={() => void load()} /></Card></DrawShell>;
+  if (!status) return <main className="page-shell"><ScreenHeader backHref="/entrar" backLabel="Voltar para entrar" onLogout={() => void logout()} /><div className="loading-panel" aria-busy="true"><Skeleton className="skeleton-orb" /><Skeleton className="skeleton-line skeleton-line-wide" /><Skeleton className="skeleton-line" /><span className="sr-only">Carregando seu sorteio...</span></div></main>;
+  if (!profile && loadError) return <DrawShell><Card className="state-card"><RetryNotice message={loadError} onRetry={() => void load()} /></Card></DrawShell>;
+  if (!profile) return <DrawShell><Card className="state-card"><span className="auth-icon pointer-events-none"><Sparkles size={22} /></span><span className="eyebrow">Tudo começa aqui</span><h1>Encontre seu cadastro</h1><p className="muted">Você pode participar pela página inicial ou entrar com seu nome e PIN.</p><div className="button-row"><Link className="ui-button ui-button-primary" href="/">Cadastrar</Link><Link className="ui-button ui-button-secondary" href="/entrar">Entrar <ArrowRight size={16} /></Link></div></Card></DrawShell>;
+  if (recipient) return <ResultView recipient={recipient} minGiftValue={status.minGiftValue} onLogout={() => void logout()} reducedMotion={reducedMotion} notice={loadError} onRetry={() => void load()} />;
+  if (status.status === "REGISTRATION") return <WaitingView profile={profile} status={status} editing={editing} onEdit={() => setEditing((value) => !value)} onSaved={() => { setEditing(false); void load(); }} onLogout={() => void logout()} notice={loadError} onRetry={() => void load()} />;
+
+  return <DrawShell><Card className="draw-card"><div className="draw-icon pointer-events-none"><Sparkles size={23} /></div><span className="eyebrow">Chegou a hora</span><h1>Seu amigo oculto está pronto.</h1><p className="muted intro-copy">Respire fundo. Um presente pensado especialmente para alguém está esperando por você.</p>{loadError && <RetryNotice message={loadError} onRetry={() => void load()} />}{error && <RetryNotice message={error} onRetry={() => void reveal()} />}<Button type="button" className="button-wide" loading={revealing} onClick={() => void reveal()}>{revealing ? "Sorteando…" : "Sortear meu amigo oculto"} {!revealing && <ArrowRight size={17} />}</Button>{revealing && showRevealAnimation && <div className="reveal-animation pointer-events-none" aria-live="polite"><motion.div initial={false} animate={{ rotateY: [0, 180, 360] }} transition={{ duration: 1.2, repeat: 1 }} className="mystery-card pointer-events-none"><Gift size={40} /></motion.div><p>Revelando seu presente...</p></div>}<GiftBadge value={status.minGiftValue} /></Card></DrawShell>;
 }
 
-function Detail({ title, value }: { title: string; value: string }) { return <div><strong>{title}</strong><p>{value}</p></div>; }
+function WaitingView({ profile, status, editing, onEdit, onSaved, onLogout, notice, onRetry }: { profile: ParticipantProfile; status: Status; editing: boolean; onEdit: () => void; onSaved: () => void; onLogout: () => void; notice: string; onRetry: () => void }) {
+  return <DrawShell>{notice && <RetryNotice message={notice} onRetry={onRetry} />}<Card className="waiting-card"><div className="waiting-top"><Avatar avatar={profile.avatar} size={92} label={`Avatar de ${displayName(profile.name)}`} /><div><span className="eyebrow">Inscrições abertas</span><h1>Está tudo certo, {displayName(profile.name).split(" ")[0]}.</h1></div></div><p className="muted">Estamos esperando mais pessoas entrarem. O organizador libera o sorteio quando chegar a hora.</p><div className="count-card"><strong>{status.participantCount}</strong><span>pessoas inscritas até agora</span></div><GiftBadge value={status.minGiftValue} /><div className="waiting-actions"><Button variant="secondary" className="button-wide" onClick={onEdit}><Pencil size={16} /> {editing ? "Fechar edição" : "Editar meu perfil"}</Button><Button variant="ghost" onClick={onLogout}><LogOut size={16} /> Sair</Button></div>{editing && <div className="edit-panel"><ParticipantForm edit initial={profile} onSaved={onSaved} /></div>}</Card></DrawShell>;
+}
+
+function ResultView({ recipient, minGiftValue, onLogout, reducedMotion, notice, onRetry }: { recipient: Recipient; minGiftValue: number; onLogout: () => void; reducedMotion: boolean | null; notice: string; onRetry: () => void }) {
+  return <DrawShell>{notice && <RetryNotice message={notice} onRetry={onRetry} />}<motion.div initial={false} animate={reducedMotion ? undefined : { opacity: 1, y: 0 }}><Card className="result-card" aria-live="polite"><div className="result-intro"><span className="eyebrow">Seu amigo oculto é</span><Avatar avatar={recipient.avatar} size={132} label={`Avatar de ${displayName(recipient.name)}`} /><h1>{displayName(recipient.name)}</h1><p className="muted">Agora você já sabe quem vai receber seu carinho.</p></div><div className="result-details"><Detail title="Categorias" value={recipient.categories.join(" · ")} /><Detail title="Gosta de" value={recipient.likes || "Não informou"} /><Detail title="Prefere evitar" value={recipient.dislikes || "Nada informado"} /></div><GiftBadge value={minGiftValue} /><div className="result-footer"><p className="muted small">Guarde este resultado com carinho. Ele fica disponível sempre que você entrar.</p><Button variant="secondary" className="button-wide" onClick={onLogout}><LogOut size={16} /> Sair</Button></div></Card></motion.div></DrawShell>;
+}
+
+function DrawShell({ children }: { children: ReactNode }) {
+  async function logout() {
+    const response = await fetch("/api/auth/logout", { method: "POST", credentials: "same-origin", cache: "no-store" });
+    if (response.ok) window.location.assign("/");
+  }
+
+  return <main className="auth-shell"><ScreenHeader backHref="/entrar" backLabel="Voltar para entrar" onLogout={() => void logout()} className="auth-topbar" />{children}</main>;
+}
+
+function RetryNotice({ message, onRetry }: { message: string; onRetry: () => void }) {
+  return <div className="retry-notice"><Alert>{message}</Alert><Button type="button" variant="secondary" onClick={onRetry}><RefreshCw size={16} /> Tentar novamente</Button></div>;
+}
+
+function Detail({ title, value }: { title: string; value: string }) {
+  return <div className="detail-row"><span>{title}</span><p>{value}</p></div>;
+}

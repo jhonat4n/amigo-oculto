@@ -1,14 +1,39 @@
 "use client";
 
 import { useState } from "react";
-import { Check, LoaderCircle, Sparkles } from "lucide-react";
-import { PIN_LENGTH } from "@/lib/constants";
-import { CATEGORIES } from "@/lib/constants";
+import { useRouter } from "next/navigation";
+import type { LucideIcon } from "lucide-react";
+import { BookOpen, Check, Coffee, Gamepad2, Gift, Heart, Home, Leaf, Palette, Sparkles, Trophy, Utensils, Watch } from "lucide-react";
+import { AVATAR_KEYS, CATEGORIES, PIN_LENGTH, type AvatarKey } from "@/lib/constants";
+import { AvatarPicker } from "@/components/avatars";
+import { Alert } from "@/components/ui/Alert";
+import { Button } from "@/components/ui/Button";
+import { Chip } from "@/components/ui/Chip";
+import { Input } from "@/components/ui/Input";
+import { Textarea } from "@/components/ui/Textarea";
 
-type Profile = { name: string; categories: string[]; likes: string; dislikes: string };
+export type ParticipantProfile = { name: string; avatar: AvatarKey; categories: string[]; likes: string; dislikes: string };
 
-export function ParticipantForm({ initial, edit = false, onSaved }: { initial?: Profile; edit?: boolean; onSaved?: () => void }) {
+const categoryIcons: Record<string, LucideIcon> = {
+  Livros: BookOpen,
+  Games: Gamepad2,
+  Tecnologia: Watch,
+  Plantas: Leaf,
+  "Casa e cozinha": Utensils,
+  Esportes: Trophy,
+  "Café e chás": Coffee,
+  "Doces e chocolates": Gift,
+  "Decoração": Home,
+  "Beleza e cuidados": Heart,
+  Papelaria: Palette,
+  "Moda e acessórios": Watch,
+  Outros: Sparkles,
+};
+
+export function ParticipantForm({ initial, edit = false, onSaved, onRegistered }: { initial?: Partial<ParticipantProfile>; edit?: boolean; onSaved?: () => void; onRegistered?: (name: string) => void }) {
+  const router = useRouter();
   const [name, setName] = useState(initial?.name ?? "");
+  const [avatar, setAvatar] = useState<AvatarKey>(initial?.avatar && AVATAR_KEYS.includes(initial.avatar) ? initial.avatar : "raposa");
   const [categories, setCategories] = useState<string[]>(initial?.categories ?? []);
   const [likes, setLikes] = useState(initial?.likes ?? "");
   const [dislikes, setDislikes] = useState(initial?.dislikes ?? "");
@@ -25,46 +50,68 @@ export function ParticipantForm({ initial, edit = false, onSaved }: { initial?: 
     event.preventDefault();
     setError("");
     setLoading(true);
-    const response = await fetch(edit ? "/api/participants/me" : "/api/participants", {
-      method: edit ? "PATCH" : "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ name, categories, likes, dislikes, ...(edit ? {} : { pin, accessCode }) }),
-    });
-    const data = await response.json().catch(() => ({}));
-    setLoading(false);
-    if (!response.ok) {
-      setError(data.error ?? "Não foi possível salvar seus dados.");
-      return;
+    try {
+      const response = await fetch(edit ? "/api/participants/me" : "/api/participants", {
+        method: edit ? "PATCH" : "POST",
+        headers: { "Content-Type": "application/json" },
+        credentials: "same-origin",
+        body: JSON.stringify({ name, avatar, categories, likes, dislikes, ...(edit ? {} : { pin, accessCode }) }),
+      });
+      const data = await response.json().catch(() => ({}));
+      if (response.status === 401) {
+        router.replace("/entrar?erro=sessao-expirada");
+        return;
+      }
+      if (!response.ok) {
+        setError(data.error ?? "Não foi possível salvar seus dados.");
+        return;
+      }
+      if (edit) onSaved?.();
+      else onRegistered?.(data.participant?.name ?? name);
+    } catch {
+      setError("Não foi possível conectar ao servidor. Tente novamente.");
+    } finally {
+      setLoading(false);
     }
-    onSaved?.();
   }
 
   return (
     <form onSubmit={submit} className="form-stack">
-      <div>
+      <section className="form-section" aria-labelledby="identity-title">
+        <div className="section-kicker"><span className="section-number">01</span><div><h3 id="identity-title">Quem é você?</h3><p>Começamos pelo essencial.</p></div></div>
         <label htmlFor="name">Seu nome</label>
-        <input id="name" value={name} onChange={(event) => setName(event.target.value)} maxLength={60} required placeholder="Como você é conhecido na empresa?" />
-      </div>
-      <fieldset>
-        <legend>Do que você gosta?</legend>
-        <div className="chip-grid">
-          {CATEGORIES.map((category) => {
-            const selected = categories.includes(category);
-            return <button type="button" key={category} className={`chip ${selected ? "chip-selected" : ""}`} onClick={() => toggleCategory(category)} aria-pressed={selected}><Sparkles size={15} aria-hidden="true" />{category}{selected && <Check size={14} aria-hidden="true" />}</button>;
-          })}
-        </div>
-      </fieldset>
-      <div>
-        <label htmlFor="likes">Gosto de… <span className="label-hint">(opcional se escolher uma categoria)</span></label>
-        <textarea id="likes" value={likes} onChange={(event) => setLikes(event.target.value)} maxLength={300} rows={3} placeholder="Ex.: café especial, ficção científica, coisas para minha mesa…" />
-      </div>
-      <div>
-        <label htmlFor="dislikes">Prefiro não receber / alergias <span className="label-hint">(opcional)</span></label>
-        <textarea id="dislikes" value={dislikes} onChange={(event) => setDislikes(event.target.value)} maxLength={300} rows={2} placeholder="Ex.: tenho alergia a castanhas" />
-      </div>
-      {!edit && <><div><label htmlFor="access-code">Código da empresa</label><input id="access-code" value={accessCode} onChange={(event) => setAccessCode(event.target.value)} required placeholder="Código recebido pela empresa" /></div><div><label htmlFor="pin">Crie um PIN de {PIN_LENGTH} dígitos</label><input id="pin" inputMode="numeric" pattern={`[0-9]{${PIN_LENGTH}}`} maxLength={PIN_LENGTH} value={pin} onChange={(event) => setPin(event.target.value.replace(/\D/g, ""))} required placeholder="••••••" /></div></>}
-      {error && <p className="form-error" role="alert">{error}</p>}
-      <button className="primary-button" type="submit" disabled={loading}>{loading ? <><LoaderCircle className="spin" size={18} /> Salvando…</> : edit ? "Salvar alterações" : "Entrar no sorteio"}</button>
+        <Input id="name" value={name} onChange={(event) => setName(event.target.value)} maxLength={60} required placeholder="Como você é conhecido na empresa?" autoComplete="name" />
+      </section>
+
+      <section className="form-section" aria-labelledby="avatar-title">
+        <div className="section-kicker"><span className="section-number">02</span><div><h3 id="avatar-title">Seu avatar</h3><p>Escolha um companheiro para o sorteio.</p></div></div>
+        <AvatarPicker value={avatar} onChange={setAvatar} />
+      </section>
+
+      <section className="form-section" aria-labelledby="taste-title">
+        <div className="section-kicker"><span className="section-number">03</span><div><h3 id="taste-title">Seus gostos</h3><p>Algumas pistas ajudam seu amigo.</p></div></div>
+        <fieldset>
+          <legend>Categorias favoritas</legend>
+          <div className="chip-grid">
+            {CATEGORIES.map((category) => {
+              const Icon = categoryIcons[category] ?? Sparkles;
+              const selected = categories.includes(category);
+              return <Chip key={category} selected={selected} onClick={() => toggleCategory(category)} icon={<Icon size={15} aria-hidden="true" />}>{category}{selected && <Check size={14} aria-hidden="true" />}</Chip>;
+            })}
+          </div>
+        </fieldset>
+        <div className="field-block"><label htmlFor="likes">Gosto de <span className="label-hint">(opcional se escolher uma categoria)</span></label><Textarea id="likes" value={likes} onChange={(event) => setLikes(event.target.value)} maxLength={300} rows={3} placeholder="Ex.: café especial, ficção científica, coisas para minha mesa..." /></div>
+        <div className="field-block"><label htmlFor="dislikes">Prefiro evitar <span className="label-hint">(opcional)</span></label><Textarea id="dislikes" value={dislikes} onChange={(event) => setDislikes(event.target.value)} maxLength={300} rows={2} placeholder="Ex.: tenho alergia a castanhas" /></div>
+      </section>
+
+      {!edit && <section className="form-section" aria-labelledby="access-title">
+        <div className="section-kicker"><span className="section-number">04</span><div><h3 id="access-title">Seu acesso</h3><p>Guarde estas informações com carinho.</p></div></div>
+        <div className="field-block"><label htmlFor="access-code">Código da empresa</label><Input id="access-code" value={accessCode} onChange={(event) => setAccessCode(event.target.value)} required placeholder="Código recebido pela empresa" autoComplete="off" /></div>
+        <div className="field-block"><label htmlFor="pin">Crie um PIN de {PIN_LENGTH} dígitos</label><Input id="pin" inputMode="numeric" pattern={`[0-9]{${PIN_LENGTH}}`} maxLength={PIN_LENGTH} value={pin} onChange={(event) => setPin(event.target.value.replace(/\D/g, ""))} required placeholder="••••••" autoComplete="new-password" /></div>
+      </section>}
+
+      {error && <Alert>{error}</Alert>}
+      <Button type="submit" loading={loading} className="button-wide">{loading ? (edit ? "Salvando..." : "Cadastrando...") : edit ? "Salvar alterações" : "Concluir cadastro"}</Button>
     </form>
   );
 }

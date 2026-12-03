@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import { DrawClient } from "@/components/draw/DrawClient";
 import { getSessionParticipant } from "@/lib/auth";
 import { hasParticipantSessionCookie } from "@/lib/session";
@@ -5,6 +6,8 @@ import { resolveParticipantSessionRedirect } from "@/lib/routes";
 import type { AvatarKey } from "@/lib/constants";
 import type { ParticipantProfile } from "@/components/forms/ParticipantForm";
 import { redirect } from "next/navigation";
+
+export const metadata: Metadata = { title: "Meu sorteio | Amigo oculto" };
 
 export const dynamic = "force-dynamic";
 export const revalidate = 0;

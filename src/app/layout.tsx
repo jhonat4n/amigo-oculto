@@ -7,7 +7,7 @@ const sans = Inter({ subsets: ["latin"], variable: "--font-sans", display: "swap
 const display = Playfair_Display({ subsets: ["latin"], variable: "--font-display", display: "swap" });
 
 export const metadata: Metadata = {
-  title: "Laço secreto | Amigo oculto",
+  title: "Amigo oculto",
   description: "Organize seu amigo oculto de forma simples, segura e divertida.",
   icons: { icon: "/favicon.svg" },
 };

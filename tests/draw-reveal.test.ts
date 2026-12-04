@@ -12,7 +12,7 @@ const validResponse = {
     likes: "Jogos",
     dislikes: null,
   },
-  minGiftValue: 20,
+  minGiftValue: 10,
 };
 
 describe("contrato da revela\u00e7\u00e3o", () => {

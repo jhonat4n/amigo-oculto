@@ -7,7 +7,7 @@ import { getAdminSession } from "@/lib/session";
 import { resolveRoute } from "@/lib/routes";
 import { redirect } from "next/navigation";
 
-export const metadata: Metadata = { title: "Admin | Amigo oculto" };
+export const metadata: Metadata = { title: "Admin | Amigo chocolate" };
 
 export default async function AdminLoginPage() {
   const destination = resolveRoute("/admin/login", false, Boolean(await getAdminSession()));

@@ -1,4 +1,7 @@
-export const MIN_GIFT_VALUE = 20;
+export const APP_NAME = "Amigo chocolate";
+export const MIN_GIFT_VALUE = 10;
+export const MAX_GIFT_VALUE = 30;
+export const GIFT_VALUE_RANGE_LABEL = `R$ ${MIN_GIFT_VALUE} a R$ ${MAX_GIFT_VALUE}`;
 export const PIN_LENGTH = 6;
 export const EVENT_ID = 1;
 export const SESSION_COOKIE = "amigo-oculto-session";
@@ -22,20 +25,6 @@ export const AVATAR_KEYS = [
 ] as const;
 
 export type AvatarKey = (typeof AVATAR_KEYS)[number];
-export const CATEGORIES = [
-  "Livros",
-  "Café e chás",
-  "Doces e chocolates",
-  "Games",
-  "Tecnologia",
-  "Decoração",
-  "Beleza e cuidados",
-  "Papelaria",
-  "Plantas",
-  "Moda e acessórios",
-  "Esportes",
-  "Casa e cozinha",
-  "Outros",
-] as const;
+export { CHOCOLATE_BRAND_KEYS as CATEGORIES } from "./chocolate-brands";
 
-export type Category = (typeof CATEGORIES)[number];
+export type Category = (typeof import("./chocolate-brands").CHOCOLATE_BRANDS)[number]["key"];

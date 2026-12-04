@@ -1,6 +1,12 @@
-# Amigo Oculto da Empresa
+# Amigo chocolate
 
-Aplicação full stack de amigo oculto para empresas, em português do Brasil. Cada participante informa seus gostos, recebe uma sessão segura e revela o resultado somente depois que o administrador encerra as inscrições.
+Tema de troca de chocolates, com faixa de R$ 10 a R$ 30. O título da interface usa `APP_NAME`, independentemente do nome salvo no evento.
+
+Marcas favoritas: Garoto, Cacau Show, Neugebauer, Harald, Mavalério, Peccin, Dori e Outras marcas. A lista única de chaves, rótulos e ícones genéricos fica em `src/lib/chocolate-brands.ts`; não são usados logos ou cores oficiais.
+
+Cadastro e edição exigem pelo menos uma marca válida ou gostos preenchidos. O campo interno continua `categories`. Na revelação, strings antigas são aceitas e chaves desconhecidas são ignoradas na interface; na edição elas não ficam selecionadas.
+
+Aplicação full stack de amigo chocolate para empresas, em português do Brasil. Cada participante informa seus gostos, recebe uma sessão segura e revela o resultado somente depois que o administrador encerra as inscrições.
 
 ## Requisitos
 
@@ -82,7 +88,7 @@ O guard de `/admin` consulta somente o cookie administrativo; o cookie de partic
 - Tentativas de login são persistidas em `LoginAttempt` no PostgreSQL. Cinco erros bloqueiam a conta por 15 minutos; há também limite por IP, sem estado em memória.
 - O cadastro exige `ACCESS_CODE` e o servidor compara o código sem aceitar inscrições externas.
 - Nomes são únicos após normalização de acentos e maiúsculas/minúsculas.
-- O valor mínimo é protegido pela constante `MIN_GIFT_VALUE = 20`.
+- A faixa usa `MIN_GIFT_VALUE = 10` e `MAX_GIFT_VALUE = 30`; o valor exibido vem de `GIFT_VALUE_RANGE_LABEL`. Eventos existentes recebem o novo mínimo na próxima leitura, sem migration.
 - O sorteio usa Sattolo com `crypto.randomInt`, sem pontos fixos e em um ciclo único.
 - A atribuição é persistida somente como ciphertext AES-256-GCM usando `ASSIGNMENT_KEY`.
 - Nenhuma rota de participante aceita `participantId` vindo do cliente. Não existe consulta reversa nem lista de participantes para participantes.

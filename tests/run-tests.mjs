@@ -33,7 +33,7 @@ for (const size of [3, 4, 5, 10, 25, 50]) {
   }
 }
 
-const valid = { name: "Ana Souza", categories: ["Livros"], likes: "Romances", dislikes: "", pin: "123456", accessCode: "empresa" };
+const valid = { name: "Ana Souza", categories: ["garoto"], likes: "Romances", dislikes: "", pin: "123456", accessCode: "empresa" };
 assert.equal(PIN_LENGTH, 6);
 assert.equal(validateEnv().ADMIN_PASSWORD, "test-admin-password");
 assert.throws(() => validateEnv({ ...process.env, ADMIN_PASSWORD: "short" }), /ADMIN_PASSWORD/);

@@ -19,7 +19,7 @@ const participantBaseSchema = z.object(participantFields);
 
 export const registerSchema = participantBaseSchema
   .refine((data) => data.categories.length > 0 || data.likes.length > 0, {
-    message: "Escolha ao menos uma categoria ou informe seus gostos.",
+    message: "Escolha ao menos uma marca ou informe seus gostos.",
     path: ["categories"],
   });
 
@@ -27,7 +27,7 @@ export const updateParticipantSchema = z
   .object({ ...participantFields })
   .omit({ pin: true, accessCode: true })
   .refine((data) => data.categories.length > 0 || data.likes.length > 0, {
-    message: "Escolha ao menos uma categoria ou informe seus gostos.",
+    message: "Escolha ao menos uma marca ou informe seus gostos.",
     path: ["categories"],
   });
 

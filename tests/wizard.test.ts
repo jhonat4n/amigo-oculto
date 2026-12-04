@@ -5,7 +5,7 @@ import { errorDestination, fieldStep, nextStep, previousStep, registrationPayloa
 import { PIN_LENGTH } from "@/lib/constants";
 import { registerSchema } from "@/lib/validators";
 
-const valid: WizardData = { name: "Ana Souza", avatar: "raposa", categories: ["Livros"], likes: "Romances", dislikes: "", accessCode: "empresa", pin: "1".repeat(PIN_LENGTH), confirmPin: "1".repeat(PIN_LENGTH) };
+const valid: WizardData = { name: "Ana Souza", avatar: "raposa", categories: ["garoto"], likes: "Romances", dislikes: "", accessCode: "empresa", pin: "1".repeat(PIN_LENGTH), confirmPin: "1".repeat(PIN_LENGTH) };
 
 describe("wizard de cadastro", () => {
   it.each([0, 1, 2, 3, 4] as Step[])("aceita o passo válido %i", step => {
@@ -24,7 +24,7 @@ describe("wizard de cadastro", () => {
       if (!parsed.success) expect(validateStep(0, data).name).toBe(parsed.error.issues[0].message);
     }
   });
-  it("mantém a regra categoria OU texto, inclusive sanitização de texto", () => {
+  it("mantém a regra marca OU texto, inclusive sanitização de texto", () => {
     expect(validateStep(2, { ...valid, categories: [], likes: "" }).categories).toBeTruthy();
     expect(nextStep(2, { ...valid, categories: [], likes: "   " })).toBe(2);
     expect(validateStep(2, { ...valid, categories: [], likes: "Café" })).toEqual({});

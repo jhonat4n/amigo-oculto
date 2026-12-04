@@ -7,7 +7,7 @@ export type RevealDecision =
   | { kind: "redirect" }
   | { kind: "error"; errorKind: RevealErrorKind; message: string };
 
-const GENERIC_ERROR = "Não foi possível exibir seu amigo oculto. Tente novamente.";
+const GENERIC_ERROR = "Não foi possível exibir seu amigo chocolate. Tente novamente.";
 
 export function payloadKeys(payload: unknown): string[] {
   return payload !== null && typeof payload === "object" ? Object.keys(payload) : [];

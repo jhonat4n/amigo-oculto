@@ -3,8 +3,8 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { motion, useReducedMotion } from "framer-motion";
 import { useRouter } from "next/navigation";
-import type { LucideIcon } from "lucide-react";
-import { BookOpen, Check, Coffee, Gamepad2, Gift, Heart, Home, Leaf, Palette, Sparkles, Trophy, Utensils, Watch } from "lucide-react";
+import { CHOCOLATE_BRANDS, chocolateBrandLabels } from "@/lib/chocolate-brands";
+import { Check } from "lucide-react";
 import { Avatar, AVATARS } from "@/components/avatars";
 import { Button } from "@/components/ui/Button";
 import { Chip } from "@/components/ui/Chip";
@@ -12,27 +12,12 @@ import { Input } from "@/components/ui/Input";
 import { Textarea } from "@/components/ui/Textarea";
 import { Alert } from "@/components/ui/Alert";
 import { GiftBadge } from "@/components/ui/GiftBadge";
-import { AVATAR_KEYS, CATEGORIES, PIN_LENGTH } from "@/lib/constants";
+import { AVATAR_KEYS, PIN_LENGTH } from "@/lib/constants";
 import { displayName } from "@/lib/display";
 import { errorDestination, fieldStep, nextStep, previousStep, registrationPayload, STEP_LABELS, validateStep, type Errors, type Field, type Step, type WizardData } from "./steps";
 
 const titles = ["Quem é você?", "Seu avatar", "Seus gostos", "Seu acesso", "Tudo pronto?"];
-const hints = ["Use o nome pelo qual você é conhecido na empresa.", "Escolha um companheiro para a brincadeira.", "Escolha categorias ou escreva o que você gosta.", "Crie seu PIN e guarde-o para entrar depois.", "Confira as pistas que seu amigo vai receber."];
-const categoryIcons: Record<string, LucideIcon> = {
-  Livros: BookOpen,
-  Games: Gamepad2,
-  Tecnologia: Watch,
-  Plantas: Leaf,
-  "Casa e cozinha": Utensils,
-  Esportes: Trophy,
-  "Café e chás": Coffee,
-  "Doces e chocolates": Gift,
-  "Decoração": Home,
-  "Beleza e cuidados": Heart,
-  Papelaria: Palette,
-  "Moda e acessórios": Watch,
-  Outros: Sparkles,
-};
+const hints = ["Use o nome pelo qual você é conhecido na empresa.", "Escolha um companheiro para a brincadeira.", "Escolha marcas ou escreva o que você gosta.", "Crie seu PIN e guarde-o para entrar depois.", "Confira as pistas que seu amigo vai receber."];
 
 export function RegistrationWizard({ onRegistered }: { onRegistered: (name: string) => void }) {
   const [data, setData] = useState<WizardData>({ name: "", avatar: "raposa", categories: [], likes: "", dislikes: "", accessCode: "", pin: "", confirmPin: "" });
@@ -127,17 +112,16 @@ export function RegistrationWizard({ onRegistered }: { onRegistered: (name: stri
           }}><Avatar avatar={key} size={52} /><span>{AVATARS[key].label}</span></button>)}
         </div>{fieldError("avatar")}</>}
         {step === 2 && <div className="wizard-tastes">
-          <fieldset><legend>Categorias favoritas · pode escolher várias</legend>
+          <fieldset><legend>Marcas favoritas · pode escolher várias</legend>
             <div className="chip-grid" id="wizard-categories" tabIndex={-1} aria-describedby={errors.categories ? "wizard-categories-error" : undefined}>
-              {CATEGORIES.map(category => {
-                const Icon = categoryIcons[category] ?? Sparkles;
+              {CHOCOLATE_BRANDS.map(({ key: category, label, icon: Icon }) => {
                 const selected = data.categories.includes(category);
-                return <Chip key={category} selected={selected} onClick={() => change("categories", selected ? data.categories.filter(item => item !== category) : [...data.categories, category])} icon={<Icon size={15} aria-hidden="true" />}>{category}{selected && <Check size={14} aria-hidden="true" />}</Chip>;
+                return <Chip key={category} selected={selected} onClick={() => change("categories", selected ? data.categories.filter(item => item !== category) : [...data.categories, category])} icon={<Icon size={15} aria-hidden="true" />}>{label}{selected && <Check size={14} aria-hidden="true" />}</Chip>;
               })}
             </div>{fieldError("categories")}
           </fieldset>
-          <div><label htmlFor="wizard-likes">Gosto de <span className="label-hint">(opcional com categoria)</span></label><Textarea {...a11y("likes")} rows={2} maxLength={300} value={data.likes} onChange={e => change("likes", e.target.value)} placeholder="Ex.: café especial, livros de ficção…" />{fieldError("likes")}</div>
-          <div><label htmlFor="wizard-dislikes">Prefiro evitar <span className="label-hint">(opcional)</span></label><Textarea {...a11y("dislikes")} rows={2} maxLength={300} value={data.dislikes} onChange={e => change("dislikes", e.target.value)} placeholder="Ex.: tenho alergia a castanhas" />{fieldError("dislikes")}</div>
+          <div><label htmlFor="wizard-likes">Gosto de <span className="label-hint">(opcional com marca)</span></label><Textarea {...a11y("likes")} rows={2} maxLength={300} value={data.likes} onChange={e => change("likes", e.target.value)} placeholder="Ex.: ao leite, com amendoim, trufado, barra grande..." />{fieldError("likes")}</div>
+          <div><label htmlFor="wizard-dislikes">Prefiro evitar <span className="label-hint">(opcional)</span></label><Textarea {...a11y("dislikes")} rows={2} maxLength={300} value={data.dislikes} onChange={e => change("dislikes", e.target.value)} placeholder="Ex.: alergia a amendoim, sem lactose, não gosto de recheio de licor" />{fieldError("dislikes")}</div>
         </div>}
         {step === 3 && <div className="wizard-access">
           <div><label htmlFor="wizard-accessCode">Código da empresa</label><Input {...a11y("accessCode")} maxLength={100} autoComplete="off" value={data.accessCode} onChange={e => change("accessCode", e.target.value)} />{fieldError("accessCode")}</div>
@@ -146,7 +130,7 @@ export function RegistrationWizard({ onRegistered }: { onRegistered: (name: stri
         </div>}
         {step === 4 && <div className="wizard-review">
           <div className="wizard-person"><Avatar avatar={data.avatar} size={96} /><h2>{displayName(data.name)}</h2></div>
-          <dl><dt>Categorias</dt><dd>{data.categories.join(" · ") || "Nenhuma selecionada"}</dd><dt>Gosto de</dt><dd>{data.likes || "Não informado"}</dd><dt>Prefiro evitar</dt><dd>{data.dislikes || "Não informado"}</dd></dl>
+          <dl><dt>Marcas</dt><dd>{chocolateBrandLabels(data.categories) || "Nenhuma selecionada"}</dd><dt>Gosto de</dt><dd>{data.likes || "Não informado"}</dd><dt>Prefiro evitar</dt><dd>{data.dislikes || "Não informado"}</dd></dl>
           {error && <Alert>{error}</Alert>}
         </div>}
       </motion.div>

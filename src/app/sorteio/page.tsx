@@ -7,7 +7,7 @@ import type { AvatarKey } from "@/lib/constants";
 import type { ParticipantProfile } from "@/components/forms/ParticipantForm";
 import { redirect } from "next/navigation";
 
-export const metadata: Metadata = { title: "Meu sorteio | Amigo oculto" };
+export const metadata: Metadata = { title: "Meu sorteio | Amigo chocolate" };
 
 export const dynamic = "force-dynamic";
 export const revalidate = 0;

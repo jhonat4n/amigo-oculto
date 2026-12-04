@@ -14,12 +14,12 @@ export async function getEvent() {
     update: {},
     create: {
       id: EVENT_ID,
-      name: "Amigo Oculto da Empresa",
+      name: "Amigo chocolate",
       minGiftValue: MIN_GIFT_VALUE,
     },
   });
 
-  if (event.minGiftValue < MIN_GIFT_VALUE) {
+  if (event.minGiftValue !== MIN_GIFT_VALUE) {
     return db.event.update({ where: { id: EVENT_ID }, data: { minGiftValue: MIN_GIFT_VALUE } });
   }
 

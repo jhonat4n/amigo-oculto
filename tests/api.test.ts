@@ -50,7 +50,7 @@ describe("regras das APIs", () => {
 
   it("não revela antes de DRAWN", async () => {
     requireParticipant.mockResolvedValue({ id: "p1" });
-    getEvent.mockResolvedValue({ status: "REGISTRATION", minGiftValue: 20 });
+    getEvent.mockResolvedValue({ status: "REGISTRATION", minGiftValue: 10 });
     const { POST } = await import("@/app/api/draw/reveal/route");
     const response = await POST(sameOriginRequest("/api/draw/reveal"));
     expect(response.status).toBe(409);
@@ -94,12 +94,12 @@ describe("regras das APIs", () => {
   });
 
   it("retorna status público sem sessão", async () => {
-    getEvent.mockResolvedValue({ status: "REGISTRATION", minGiftValue: 20 });
+    getEvent.mockResolvedValue({ status: "REGISTRATION", minGiftValue: 10 });
     mockedDb.participant.count.mockResolvedValue(4);
     const { GET } = await import("@/app/api/status/route");
     const response = await GET();
     expect(response.status).toBe(200);
-    expect(await response.json()).toEqual({ status: "REGISTRATION", participantCount: 4, minGiftValue: 20 });
+    expect(await response.json()).toEqual({ status: "REGISTRATION", participantCount: 4, minGiftValue: 10 });
   });
 
   it("retorna erro genérico sem vazar detalhes em falha do status", async () => {
@@ -122,7 +122,7 @@ describe("regras das APIs", () => {
     process.env.ASSIGNMENT_KEY = "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=";
     const { encryptAssignment } = await import("@/lib/assignment-crypto");
     requireParticipant.mockResolvedValue({ id: "participant-a" });
-    getEvent.mockResolvedValue({ status: "DRAWN", minGiftValue: 20 });
+    getEvent.mockResolvedValue({ status: "DRAWN", minGiftValue: 10 });
     mockedDb.participant.findUnique
       .mockResolvedValueOnce({ id: "participant-a", giftToCiphertext: encryptAssignment("participant-b"), revealedAt: null })
       .mockResolvedValueOnce({ id: "participant-b", name: "Bruno", avatar: "panda", categories: "[\"Games\"]", likes: "Jogos", dislikes: null, pinHash: "secret" });
@@ -172,7 +172,7 @@ describe("regras das APIs", () => {
   it("bloqueia novos cadastros depois de DRAWN", async () => {
     getEvent.mockResolvedValue({ status: "DRAWN" });
     const { POST } = await import("@/app/api/participants/route");
-    const request = sameOriginRequest("/api/participants", { method: "POST", body: JSON.stringify({ name: "Ana Souza", categories: ["Livros"], likes: "", dislikes: "", pin: "123456", accessCode: "empresa" }) });
+    const request = sameOriginRequest("/api/participants", { method: "POST", body: JSON.stringify({ name: "Ana Souza", categories: ["garoto"], likes: "", dislikes: "", pin: "123456", accessCode: "empresa" }) });
     const response = await POST(request);
     expect(response.status).toBe(409);
     expect(mockedDb.participant.create).not.toHaveBeenCalled();
@@ -184,7 +184,7 @@ describe("regras das APIs", () => {
     const { PATCH } = await import("@/app/api/participants/me/route");
     const request = sameOriginRequest("/api/participants/me", {
       method: "PATCH",
-      body: JSON.stringify({ name: "Ana Souza", categories: ["Livros"], likes: "Romances", dislikes: "" }),
+      body: JSON.stringify({ name: "Ana Souza", categories: ["garoto"], likes: "Romances", dislikes: "" }),
     });
     const response = await PATCH(request);
     expect(response.status).toBe(409);
@@ -195,7 +195,7 @@ describe("regras das APIs", () => {
     getEvent.mockResolvedValue({ status: "REGISTRATION" });
     mockedDb.participant.create.mockResolvedValue({ name: "Ana Souza" });
     const { POST } = await import("@/app/api/participants/route");
-    const request = sameOriginRequest("/api/participants", { method: "POST", body: JSON.stringify({ name: "Ana Souza", avatar: "panda", categories: ["Livros"], likes: "Romances", dislikes: "", pin: "123456", accessCode: "test-company-code" }) });
+    const request = sameOriginRequest("/api/participants", { method: "POST", body: JSON.stringify({ name: "Ana Souza", avatar: "panda", categories: ["garoto"], likes: "Romances", dislikes: "", pin: "123456", accessCode: "test-company-code" }) });
     const response = await POST(request);
     expect(response.status).toBe(201);
     expect(setParticipantSession).not.toHaveBeenCalled();
@@ -218,7 +218,7 @@ describe("regras das APIs", () => {
     const { PATCH } = await import("@/app/api/participants/me/route");
     const request = sameOriginRequest("/api/participants/me", {
       method: "PATCH",
-      body: JSON.stringify({ participantId: "participant-b", name: "Ana Souza", categories: ["Livros"], likes: "Romances", dislikes: "" }),
+      body: JSON.stringify({ participantId: "participant-b", name: "Ana Souza", categories: ["garoto"], likes: "Romances", dislikes: "" }),
     });
     const response = await PATCH(request);
     expect(response.status).toBe(200);
@@ -259,7 +259,7 @@ describe("regras das APIs", () => {
   });
 
   it("retorna 200 para sessÃ£o vÃ¡lida em participants/me", async () => {
-    requireParticipant.mockResolvedValue({ name: "Ana", avatar: "panda", categories: "[\"Livros\"]", likes: "Romances", dislikes: null });
+    requireParticipant.mockResolvedValue({ name: "Ana", avatar: "panda", categories: "[\"garoto\"]", likes: "Romances", dislikes: null });
     const { GET } = await import("@/app/api/participants/me/route");
     const response = await GET();
     expect(response.status).toBe(200);

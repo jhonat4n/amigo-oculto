@@ -6,7 +6,7 @@ import { resolveParticipantSessionRedirect } from "@/lib/routes";
 import { redirect } from "next/navigation";
 import type { AvatarKey } from "@/lib/constants";
 
-export const metadata: Metadata = { title: "Entrar | Amigo oculto" };
+export const metadata: Metadata = { title: "Entrar | Amigo chocolate" };
 
 export default async function LoginPage() {
   const [participant, hasCookie] = await Promise.all([getSessionParticipant(), hasParticipantSessionCookie()]);

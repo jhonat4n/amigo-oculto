@@ -1,3 +1,4 @@
+import { APP_NAME } from "@/lib/constants";
 import type { Metadata } from "next";
 import { cookies } from "next/headers";
 import { Inter, Playfair_Display } from "next/font/google";
@@ -7,8 +8,9 @@ const sans = Inter({ subsets: ["latin"], variable: "--font-sans", display: "swap
 const display = Playfair_Display({ subsets: ["latin"], variable: "--font-display", display: "swap" });
 
 export const metadata: Metadata = {
-  title: "Amigo oculto",
-  description: "Organize seu amigo oculto de forma simples, segura e divertida.",
+  title: APP_NAME,
+  openGraph: { title: APP_NAME, description: "Uma troca de chocolates com carinho." },
+  description: "Organize seu amigo chocolate de forma simples, segura e divertida.",
   icons: { icon: "/favicon.svg" },
 };
 

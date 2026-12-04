@@ -2,9 +2,9 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import type { LucideIcon } from "lucide-react";
-import { BookOpen, Check, Coffee, Gamepad2, Gift, Heart, Home, Leaf, Palette, Sparkles, Trophy, Utensils, Watch } from "lucide-react";
-import { AVATAR_KEYS, CATEGORIES, PIN_LENGTH, type AvatarKey } from "@/lib/constants";
+import { CHOCOLATE_BRANDS, knownChocolateBrands } from "@/lib/chocolate-brands";
+import { Check } from "lucide-react";
+import { AVATAR_KEYS, PIN_LENGTH, type AvatarKey } from "@/lib/constants";
 import { AvatarPicker } from "@/components/avatars";
 import { Alert } from "@/components/ui/Alert";
 import { Button } from "@/components/ui/Button";
@@ -14,27 +14,12 @@ import { Textarea } from "@/components/ui/Textarea";
 
 export type ParticipantProfile = { name: string; avatar: AvatarKey; categories: string[]; likes: string; dislikes: string };
 
-const categoryIcons: Record<string, LucideIcon> = {
-  Livros: BookOpen,
-  Games: Gamepad2,
-  Tecnologia: Watch,
-  Plantas: Leaf,
-  "Casa e cozinha": Utensils,
-  Esportes: Trophy,
-  "Café e chás": Coffee,
-  "Doces e chocolates": Gift,
-  "Decoração": Home,
-  "Beleza e cuidados": Heart,
-  Papelaria: Palette,
-  "Moda e acessórios": Watch,
-  Outros: Sparkles,
-};
 
 export function ParticipantForm({ initial, edit = false, onSaved, onRegistered }: { initial?: Partial<ParticipantProfile>; edit?: boolean; onSaved?: () => void; onRegistered?: (name: string) => void }) {
   const router = useRouter();
   const [name, setName] = useState(initial?.name ?? "");
   const [avatar, setAvatar] = useState<AvatarKey>(initial?.avatar && AVATAR_KEYS.includes(initial.avatar) ? initial.avatar : "raposa");
-  const [categories, setCategories] = useState<string[]>(initial?.categories ?? []);
+  const [categories, setCategories] = useState<string[]>(knownChocolateBrands(initial?.categories ?? []).map(brand => brand.key));
   const [likes, setLikes] = useState(initial?.likes ?? "");
   const [dislikes, setDislikes] = useState(initial?.dislikes ?? "");
   const [pin, setPin] = useState("");
@@ -91,17 +76,16 @@ export function ParticipantForm({ initial, edit = false, onSaved, onRegistered }
       <section className="form-section" aria-labelledby="taste-title">
         <div className="section-kicker"><span className="section-number">03</span><div><h3 id="taste-title">Seus gostos</h3><p>Algumas pistas ajudam seu amigo.</p></div></div>
         <fieldset>
-          <legend>Categorias favoritas</legend>
+          <legend>Marcas favoritas</legend>
           <div className="chip-grid">
-            {CATEGORIES.map((category) => {
-              const Icon = categoryIcons[category] ?? Sparkles;
+            {CHOCOLATE_BRANDS.map(({ key: category, label, icon: Icon }) => {
               const selected = categories.includes(category);
-              return <Chip key={category} selected={selected} onClick={() => toggleCategory(category)} icon={<Icon size={15} aria-hidden="true" />}>{category}{selected && <Check size={14} aria-hidden="true" />}</Chip>;
+              return <Chip key={category} selected={selected} onClick={() => toggleCategory(category)} icon={<Icon size={15} aria-hidden="true" />}>{label}{selected && <Check size={14} aria-hidden="true" />}</Chip>;
             })}
           </div>
         </fieldset>
-        <div className="field-block"><label htmlFor="likes">Gosto de <span className="label-hint">(opcional se escolher uma categoria)</span></label><Textarea id="likes" value={likes} onChange={(event) => setLikes(event.target.value)} maxLength={300} rows={3} placeholder="Ex.: café especial, ficção científica, coisas para minha mesa..." /></div>
-        <div className="field-block"><label htmlFor="dislikes">Prefiro evitar <span className="label-hint">(opcional)</span></label><Textarea id="dislikes" value={dislikes} onChange={(event) => setDislikes(event.target.value)} maxLength={300} rows={2} placeholder="Ex.: tenho alergia a castanhas" /></div>
+        <div className="field-block"><label htmlFor="likes">Gosto de <span className="label-hint">(opcional se escolher uma marca)</span></label><Textarea id="likes" value={likes} onChange={(event) => setLikes(event.target.value)} maxLength={300} rows={3} placeholder="Ex.: ao leite, com amendoim, trufado, barra grande..." /></div>
+        <div className="field-block"><label htmlFor="dislikes">Prefiro evitar <span className="label-hint">(opcional)</span></label><Textarea id="dislikes" value={dislikes} onChange={(event) => setDislikes(event.target.value)} maxLength={300} rows={2} placeholder="Ex.: alergia a amendoim, sem lactose, não gosto de recheio de licor" /></div>
       </section>
 
       {!edit && <section className="form-section" aria-labelledby="access-title">

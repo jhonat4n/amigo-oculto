@@ -4,10 +4,10 @@ import { normalizeName } from "@/lib/sanitize";
 import { PIN_LENGTH } from "@/lib/constants";
 import { generatePin } from "@/lib/pin";
 
-const valid = { name: "Ana Souza", categories: ["Livros"] as const, likes: "Romances", dislikes: "", pin: "123456", accessCode: "empresa" };
+const valid = { name: "Ana Souza", categories: ["garoto"] as const, likes: "Romances", dislikes: "", pin: "123456", accessCode: "empresa" };
 
 describe("validação de participante", () => {
-  it("aceita uma categoria e PIN válido", () => {
+  it("aceita uma marca e PIN válido", () => {
     expect(registerSchema.safeParse(valid).success).toBe(true);
   });
 
@@ -15,11 +15,11 @@ describe("validação de participante", () => {
     expect(registerSchema.safeParse({ ...valid, avatar: "dragao" }).success).toBe(false);
   });
 
-  it("aceita gostos livres sem categoria", () => {
+  it("aceita gostos livres sem marca", () => {
     expect(registerSchema.safeParse({ ...valid, categories: [], likes: "Café especial" }).success).toBe(true);
   });
 
-  it("rejeita categorias e gostos vazios", () => {
+  it("rejeita marcas e gostos vazios", () => {
     expect(registerSchema.safeParse({ ...valid, categories: [], likes: "" }).success).toBe(false);
   });
 

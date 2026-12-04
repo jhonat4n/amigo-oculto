@@ -1,3 +1,4 @@
+import { ensureDrawIfDue } from "@/lib/close-registration";
 import bcrypt from "bcryptjs";
 import { db } from "@/lib/db";
 import { jsonError, readJson, getClientIp, isSameOrigin } from "@/lib/http";
@@ -23,6 +24,7 @@ export async function POST(request: Request) {
     await recordFailedLogin({ nameKey, ip });
     return jsonError("Nome ou PIN incorreto", 401);
   }
+  await ensureDrawIfDue();
   await clearLoginAttempts({ nameKey, ip });
   await setParticipantSession(participant.id);
   return Response.json({ participant: { name: participant.name } });

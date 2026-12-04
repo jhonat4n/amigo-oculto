@@ -1,4 +1,8 @@
 "use client";
+import { TriangleAlert } from "lucide-react";
+import { EventInformation } from "@/components/EventInformation";
+import { useEventTiming } from "@/components/EventTimer";
+import { formatEventDate, formatEventTime } from "@/lib/event-config";
 
 import { chocolateBrandLabels } from "@/lib/chocolate-brands";
 
@@ -24,6 +28,7 @@ type Status = { status: "REGISTRATION" | "DRAWN"; participantCount: number; minG
 type Recipient = RevealRecipient;
 
 export function DrawClient({ initialProfile }: { initialProfile: ParticipantProfile }) {
+  const { drawn: timerDrawn } = useEventTiming();
   const router = useRouter();
   const reducedMotion = useReducedMotion();
   const [status, setStatus] = useState<Status | null>(null);
@@ -81,7 +86,7 @@ export function DrawClient({ initialProfile }: { initialProfile: ParticipantProf
     void load();
     const timer = window.setInterval(() => void load(), 10000);
     return () => window.clearInterval(timer);
-  }, [load]);
+  }, [load, timerDrawn]);
 
   async function reveal() {
     setError("");
@@ -153,11 +158,12 @@ export function DrawClient({ initialProfile }: { initialProfile: ParticipantProf
 }
 
 function WaitingView({ profile, status, editing, onEdit, onSaved, onLogout, notice, onRetry }: { profile: ParticipantProfile; status: Status; editing: boolean; onEdit: () => void; onSaved: () => void; onLogout: () => void; notice: string; onRetry: () => void }) {
-  return <DrawShell>{notice && <RetryNotice message={notice} onRetry={onRetry} />}<Card className="waiting-card"><div className="waiting-top"><Avatar avatar={profile.avatar} size={92} label={`Avatar de ${displayName(profile.name)}`} /><div><span className="eyebrow">Inscrições abertas</span><h1>Está tudo certo, {displayName(profile.name).split(" ")[0]}.</h1></div></div><p className="muted">Estamos esperando mais pessoas entrarem. O organizador libera o sorteio quando chegar a hora.</p><div className="count-card"><strong>{status.participantCount}</strong><span>pessoas inscritas até agora</span></div><GiftBadge /><div className="waiting-actions"><Button variant="secondary" className="button-wide" onClick={onEdit}><Pencil size={16} /> {editing ? "Fechar edição" : "Editar meu perfil"}</Button><Button variant="ghost" onClick={onLogout}><LogOut size={16} /> Sair</Button></div>{editing && <div className="edit-panel"><ParticipantForm edit initial={profile} onSaved={onSaved} /></div>}</Card></DrawShell>;
+  const { closed, deadline } = useEventTiming();
+  return <DrawShell>{notice && <RetryNotice message={notice} onRetry={onRetry} />}<Card className="waiting-card"><div className="waiting-top"><Avatar avatar={profile.avatar} size={92} label={`Avatar de ${displayName(profile.name)}`} /><div><span className="eyebrow">Inscrições abertas</span><h1>Está tudo certo, {displayName(profile.name).split(" ")[0]}.</h1></div></div><p className="muted">{closed ? "O sorteio ainda não está disponível. Aguarde a comunicação do organizador." : `O sorteio será liberado em ${formatEventDate(deadline)}, após as ${formatEventTime(deadline)}. Retorne após esse horário para conhecer o seu amigo chocolate.`}</p><div className="count-card"><strong>{status.participantCount}</strong><span>pessoas inscritas até agora</span></div><EventInformation compact /><div className="waiting-actions"><Button disabled={closed} variant="secondary" className="button-wide" onClick={onEdit}><Pencil size={16} /> {editing ? "Fechar edição" : "Editar meu perfil"}</Button><Button variant="ghost" onClick={onLogout}><LogOut size={16} /> Sair</Button></div>{editing && <div className="edit-panel"><ParticipantForm edit initial={profile} onSaved={onSaved} /></div>}</Card></DrawShell>;
 }
 
 function ResultView({ recipient, onLogout, reducedMotion, notice, onRetry }: { recipient: Recipient; onLogout: () => void; reducedMotion: boolean | null; notice: string; onRetry: () => void }) {
-  return <DrawShell>{notice && <RetryNotice message={notice} onRetry={onRetry} />}<motion.div initial={false} animate={reducedMotion ? undefined : { opacity: 1, y: 0 }}><Card className="result-card" aria-live="polite"><div className="result-intro"><span className="eyebrow">Seu amigo chocolate é</span><Avatar avatar={recipient.avatar} size={132} label={`Avatar de ${displayName(recipient.name)}`} /><h1>{displayName(recipient.name)}</h1><p className="muted">Agora você já sabe quem vai receber seu carinho.</p></div><div className="result-details"><Detail title="Marcas" value={chocolateBrandLabels(recipient.categories) || "Não informou"} /><Detail title="Gosta de" value={recipient.likes || "Não informou"} /><Detail title="Prefere evitar" value={recipient.dislikes || "Nada informado"} /></div><GiftBadge /><div className="result-footer"><p className="muted small">Guarde este resultado com carinho. Ele fica disponível sempre que você entrar.</p><Button variant="secondary" className="button-wide" onClick={onLogout}><LogOut size={16} /> Sair</Button></div></Card></motion.div></DrawShell>;
+  return <DrawShell>{notice && <RetryNotice message={notice} onRetry={onRetry} />}<motion.div initial={false} animate={reducedMotion ? undefined : { opacity: 1, y: 0 }}><Card className="result-card" aria-live="polite"><div className="result-intro"><span className="eyebrow">Seu amigo chocolate é</span><Avatar avatar={recipient.avatar} size={132} label={`Avatar de ${displayName(recipient.name)}`} /><h1>{displayName(recipient.name)}</h1><p className="muted">Agora você já sabe quem vai receber seu carinho.</p></div><div className="result-details"><Detail title="Marcas" value={chocolateBrandLabels(recipient.categories) || "Não informou"} /><Detail title="Gosta de" value={recipient.likes || "Não informou"} />{recipient.dislikes?.trim() ? <div className="dietary-warning"><h2><TriangleAlert size={20} aria-hidden="true" /> Restrições informadas</h2><p>{recipient.dislikes}</p></div> : <Detail title="Prefere evitar" value="Nada informado" />}</div><GiftBadge /><div className="result-footer"><p className="muted small">Guarde este resultado com carinho. Ele fica disponível sempre que você entrar.</p><Button variant="secondary" className="button-wide" onClick={onLogout}><LogOut size={16} /> Sair</Button></div></Card></motion.div></DrawShell>;
 }
 
 function DrawShell({ children }: { children: ReactNode }) {

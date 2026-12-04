@@ -1,3 +1,4 @@
+import { ensureDrawIfDue } from "@/lib/close-registration";
 import type { Metadata } from "next";
 import { DrawClient } from "@/components/draw/DrawClient";
 import { getSessionParticipant } from "@/lib/auth";
@@ -19,6 +20,7 @@ export default async function DrawPage() {
     if (staleRedirect) redirect(staleRedirect);
     redirect("/entrar?erro=sem-sessao");
   }
+  await ensureDrawIfDue();
   const initialProfile: ParticipantProfile = { name: participant.name, avatar: participant.avatar as AvatarKey, categories: JSON.parse(participant.categories) as string[], likes: participant.likes, dislikes: participant.dislikes ?? "" };
   return <DrawClient initialProfile={initialProfile} />;
 }

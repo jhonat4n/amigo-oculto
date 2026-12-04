@@ -1,16 +1,23 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import ts from "typescript";
-import { errorDestination, fieldStep, nextStep, previousStep, registrationPayload, validateStep, type Step, type WizardData } from "@/components/forms/wizard/steps";
+import { STEP_LABELS, errorDestination, fieldStep, nextStep, previousStep, registrationPayload, validateStep, type Step, type WizardData } from "@/components/forms/wizard/steps";
 import { PIN_LENGTH } from "@/lib/constants";
 import { registerSchema } from "@/lib/validators";
 
 const valid: WizardData = { name: "Ana Souza", avatar: "raposa", categories: ["garoto"], likes: "Romances", dislikes: "", accessCode: "empresa", pin: "1".repeat(PIN_LENGTH), confirmPin: "1".repeat(PIN_LENGTH) };
 
 describe("wizard de cadastro", () => {
-  it.each([0, 1, 2, 3, 4] as Step[])("aceita o passo válido %i", step => {
+  it("combina nome e avatar no Perfil e preserva as quatro etapas", () => {
+    expect(STEP_LABELS).toEqual(["Perfil", "Gostos", "Acesso", "Revisão"]);
+    const invalid = { ...valid, name: "", avatar: "dragao" as WizardData["avatar"] };
+    expect(Object.keys(validateStep(0, invalid))).toEqual(["name", "avatar"]);
+    expect(nextStep(0, { ...valid, avatar: invalid.avatar })).toBe(0);
+    expect(validateStep(3, invalid).avatar).toBeTruthy();
+  });
+  it.each([0, 1, 2, 3] as Step[])("aceita o passo válido %i", step => {
     expect(validateStep(step, valid)).toEqual({});
-    expect(nextStep(step, valid)).toBe(Math.min(4, step + 1));
+    expect(nextStep(step, valid)).toBe(Math.min(3, step + 1));
   });
   it("não exige os campos de etapas futuras", () => {
     expect(nextStep(0, { ...valid, categories: [], likes: "", accessCode: "", pin: "", confirmPin: "" })).toBe(1);
@@ -25,26 +32,26 @@ describe("wizard de cadastro", () => {
     }
   });
   it("mantém a regra marca OU texto, inclusive sanitização de texto", () => {
-    expect(validateStep(2, { ...valid, categories: [], likes: "" }).categories).toBeTruthy();
-    expect(nextStep(2, { ...valid, categories: [], likes: "   " })).toBe(2);
-    expect(validateStep(2, { ...valid, categories: [], likes: "Café" })).toEqual({});
-    expect(validateStep(2, { ...valid, likes: "" })).toEqual({});
-    expect(validateStep(2, { ...valid, categories: [], likes: "", dislikes: "Chocolate" }).categories).toBeTruthy();
+    expect(validateStep(1, { ...valid, categories: [], likes: "" }).categories).toBeTruthy();
+    expect(nextStep(1, { ...valid, categories: [], likes: "   " })).toBe(1);
+    expect(validateStep(1, { ...valid, categories: [], likes: "Café" })).toEqual({});
+    expect(validateStep(1, { ...valid, likes: "" })).toEqual({});
+    expect(validateStep(1, { ...valid, categories: [], likes: "", dislikes: "Chocolate" }).categories).toBeTruthy();
   });
   it("limita textos e mantém os erros junto ao campo", () => {
-    expect(validateStep(2, { ...valid, likes: "a".repeat(301), dislikes: "a".repeat(301) })).toEqual({ likes: "Use no máximo 300 caracteres.", dislikes: "Use no máximo 300 caracteres." });
+    expect(validateStep(1, { ...valid, likes: "a".repeat(301), dislikes: "a".repeat(301) })).toEqual({ likes: "Use no máximo 300 caracteres.", dislikes: "Use no máximo 300 caracteres." });
   });
   it("bloqueia código vazio, PIN inválido e confirmação divergente", () => {
     const data = { ...valid, accessCode: "", pin: "12ab", confirmPin: "654321" };
-    expect(nextStep(3, data)).toBe(3);
-    expect(Object.keys(validateStep(3, data))).toEqual(["pin", "accessCode", "confirmPin"]);
-    expect(validateStep(3, { ...valid, confirmPin: "000000" }).confirmPin).toMatch(/não coincidem/);
-    expect(validateStep(4, { ...valid, confirmPin: "" }).confirmPin).toBeTruthy();
+    expect(nextStep(2, data)).toBe(2);
+    expect(Object.keys(validateStep(2, data))).toEqual(["pin", "accessCode", "confirmPin"]);
+    expect(validateStep(2, { ...valid, confirmPin: "000000" }).confirmPin).toMatch(/não coincidem/);
+    expect(validateStep(3, { ...valid, confirmPin: "" }).confirmPin).toBeTruthy();
   });
   it("voltar e avançar não modificam nem descartam dados", () => {
     const data = Object.freeze({ ...valid, categories: Object.freeze([...valid.categories]) as unknown as string[] });
     const before = structuredClone(data);
-    for (const step of [1, 2, 3, 4] as Step[]) {
+    for (const step of [1, 2, 3] as Step[]) {
       expect(nextStep(previousStep(step), data)).toBe(step);
       expect(data).toEqual(before);
     }
@@ -52,19 +59,19 @@ describe("wizard de cadastro", () => {
   });
   it.each([
     ["Este nome já está cadastrado.", 0, "name"],
-    ["Código da empresa inválido.", 3, "accessCode"],
-    ["Código de acesso inválido.", 3, "accessCode"],
-    [`O PIN deve ter ${PIN_LENGTH} dígitos.`, 3, "pin"],
-    ["As inscrições já foram encerradas.", 4, undefined],
-    ["Não foi possível conectar ao servidor.", 4, undefined],
+    ["Código da empresa inválido.", 2, "accessCode"],
+    ["Código de acesso inválido.", 2, "accessCode"],
+    [`O PIN deve ter ${PIN_LENGTH} dígitos.`, 2, "pin"],
+    ["As inscrições já foram encerradas.", 3, undefined],
+    ["Não foi possível conectar ao servidor.", 3, undefined],
   ])("mapeia %s", (message, step, field) => {
     expect(errorDestination(message as string)).toEqual(field ? { step, field } : { step });
   });
   it("identifica a etapa de todos os campos na revisão", () => {
     expect(fieldStep("name")).toBe(0);
-    expect(fieldStep("avatar")).toBe(1);
-    expect(fieldStep("dislikes")).toBe(2);
-    expect(fieldStep("confirmPin")).toBe(3);
+    expect(fieldStep("avatar")).toBe(0);
+    expect(fieldStep("dislikes")).toBe(1);
+    expect(fieldStep("confirmPin")).toBe(2);
   });
   it("envia apenas o contrato original, sem confirmação de PIN", () => {
     const payload = registrationPayload(valid);

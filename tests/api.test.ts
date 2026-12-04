@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 Object.assign(process.env, {
   DATABASE_URL: "postgresql://user:password@localhost:5432/test",
@@ -17,7 +17,7 @@ const mockedDb = {
     count: vi.fn(),
     update: vi.fn(),
   },
-  event: { update: vi.fn() },
+  event: { update: vi.fn(), updateMany: vi.fn() },
   loginAttempt: {
     count: vi.fn(),
     create: vi.fn(),
@@ -46,7 +46,28 @@ vi.mock("@/lib/auth", () => ({ getSessionParticipant, requireParticipant, sessio
 vi.mock("@/lib/session", () => ({ setParticipantSession, clearParticipantSession, clearAdminSession, expireParticipantCookie }));
 
 describe("regras das APIs", () => {
-  beforeEach(() => vi.clearAllMocks());
+  afterEach(() => vi.useRealTimers());
+  beforeEach(() => {
+    vi.clearAllMocks();
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date("2026-12-04T12:00:00-03:00"));
+    mockedDb.event.updateMany.mockResolvedValue({ count: 1 });
+    mockedDb.$transaction.mockImplementation(async (callback) => callback(mockedDb));
+  });
+
+  it.each(["2026-12-08T18:00:00-03:00", "2026-12-09T18:00:00-03:00"])("bloqueia cadastro e edicao no prazo e depois: %s", async instant => {
+    vi.setSystemTime(new Date(instant));
+    getEvent.mockResolvedValue({ status: "REGISTRATION" });
+    requireParticipant.mockResolvedValue({ id: "p1" });
+    const { POST } = await import("@/app/api/participants/route");
+    const { PATCH } = await import("@/app/api/participants/me/route");
+    for (const response of [await POST(sameOriginRequest("/api/participants", { method: "POST" })), await PATCH(sameOriginRequest("/api/participants/me", { method: "PATCH" }))]) {
+      expect(response.status).toBe(403);
+      expect(await response.json()).toEqual({ code: "REGISTRATION_CLOSED" });
+    }
+    expect(mockedDb.participant.create).not.toHaveBeenCalled();
+    expect(mockedDb.participant.update).not.toHaveBeenCalled();
+  });
 
   it("não revela antes de DRAWN", async () => {
     requireParticipant.mockResolvedValue({ id: "p1" });
@@ -99,7 +120,7 @@ describe("regras das APIs", () => {
     const { GET } = await import("@/app/api/status/route");
     const response = await GET();
     expect(response.status).toBe(200);
-    expect(await response.json()).toEqual({ status: "REGISTRATION", participantCount: 4, minGiftValue: 10 });
+    expect(await response.json()).toEqual({ status: "REGISTRATION", participantCount: 4, minGiftValue: 10, deadline: "2026-12-08T18:00:00-03:00", serverNow: Date.now() });
   });
 
   it("retorna erro genérico sem vazar detalhes em falha do status", async () => {
@@ -174,7 +195,7 @@ describe("regras das APIs", () => {
     const { POST } = await import("@/app/api/participants/route");
     const request = sameOriginRequest("/api/participants", { method: "POST", body: JSON.stringify({ name: "Ana Souza", categories: ["garoto"], likes: "", dislikes: "", pin: "123456", accessCode: "empresa" }) });
     const response = await POST(request);
-    expect(response.status).toBe(409);
+    expect(response.status).toBe(403);
     expect(mockedDb.participant.create).not.toHaveBeenCalled();
   });
 
@@ -187,7 +208,22 @@ describe("regras das APIs", () => {
       body: JSON.stringify({ name: "Ana Souza", categories: ["garoto"], likes: "Romances", dislikes: "" }),
     });
     const response = await PATCH(request);
-    expect(response.status).toBe(409);
+    expect(response.status).toBe(403);
+    expect(mockedDb.participant.update).not.toHaveBeenCalled();
+  });
+
+  it("bloqueia gravacoes quando outro encerramento vence o lock", async () => {
+    getEvent.mockResolvedValue({ id: 1, status: "REGISTRATION" });
+    requireParticipant.mockResolvedValue({ id: "participant-a" });
+    mockedDb.event.updateMany.mockResolvedValue({ count: 0 });
+    const data = { name: "Ana Souza", avatar: "panda", categories: ["garoto"], likes: "", dislikes: "", pin: "123456", accessCode: "test-company-code" };
+    const { POST } = await import("@/app/api/participants/route");
+    const { PATCH } = await import("@/app/api/participants/me/route");
+    const created = await POST(sameOriginRequest("/api/participants", { method: "POST", body: JSON.stringify(data) }));
+    const updated = await PATCH(sameOriginRequest("/api/participants/me", { method: "PATCH", body: JSON.stringify(data) }));
+    expect(created.status).toBe(403);
+    expect(updated.status).toBe(403);
+    expect(mockedDb.participant.create).not.toHaveBeenCalled();
     expect(mockedDb.participant.update).not.toHaveBeenCalled();
   });
 
@@ -241,7 +277,7 @@ describe("regras das APIs", () => {
     const { POST } = await import("@/app/api/admin/close-registration/route");
     const response = await POST(sameOriginRequest("/api/admin/close-registration"));
     expect(response.status).toBe(409);
-    expect(mockedDb.$transaction).not.toHaveBeenCalled();
+    expect(mockedDb.participant.update).not.toHaveBeenCalled();
   });
 
   it("bloqueia após cinco erros persistidos", async () => {

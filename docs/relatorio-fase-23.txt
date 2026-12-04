@@ -1,0 +1,97 @@
+FASE 23 - PRAZO, TIMER E INFORMACOES DO EVENTO
+
+Implementacao
+- Prazo padrao: 2026-12-08T18:00:00-03:00. Override opcional REGISTRATION_DEADLINE validado pelo Zod na inicializacao; exige offset numerico explicito.
+- Fuso de exibicao America/Sao_Paulo. Troca 2026-12-10T15:00:00-03:00, 7o andar. Configuracao publica pura separada da leitura de env no servidor para nao expor segredos ao bundle cliente.
+- now() central e injetavel nos helpers temporais e ensureDrawIfDue(). Testes das rotas usam relogio controlado.
+- Timer fixo no layout raiz, com espaco reservado, scroll-padding para foco e safe area. Quatro blocos numericos tabulares; role=timer e aria-live=off. Sem animacoes novas. Mantidos os temas e reduced-motion.
+- SSR fornece prazo e serverNow; cliente inicia a contagem com os mesmos dados e corrige seu relogio ao montar. Global-error substitui o layout: tem timer proprio com placeholders na primeira renderizacao e sincroniza os dados publicos por /api/status.
+- /api/status agora inclui deadline e serverNow, sem dados privados. Poll a cada 10s antes do prazo; no zero faz router.refresh e consulta a cada 2s por ate 30s, com abort e limpeza no unmount. Ao detectar DRAWN, atualiza tambem os paineis admin/participante.
+- POST participants e PATCH participants/me retornam 403 com code REGISTRATION_CLOSED no prazo ou com evento sorteado. Cadastro revalida o prazo apos o hash do PIN, evitando atravessar o prazo durante essa operacao. Nenhuma alteracao no hash ou nas regras de PIN.
+- Home troca wizard por aviso e link de entrada apos o prazo. Participante com sessao continua no cartao de sessao existente.
+- Rotina manual extraida para close-registration.ts. Ordem do Sattolo, criptografia e gravacao de cada atribuicao preservadas. A leitura dos participantes e a criacao das atribuicoes agora ocorrem dentro da transacao protegida pela atualizacao condicional do status. Esta mudanca de coordenacao e necessaria para impedir geracao concorrente em processos diferentes. Sem alteracoes no algoritmo ou na criptografia.
+- A atualizacao condicional trava a linha do evento. Uma transacao vence; outras aguardam o commit e reavaliam o status. Falhas revertem as mudancas. Menos de tres participantes restaura REGISTRATION na mesma transacao, sem atribuicoes.
+- Chamadas automaticas em status, pagina sorteio, login bem-sucedido, reveal, draw/me e pagina admin autenticada. Acionamento sob demanda: sem acessos apos o prazo, nao existe processo/cron em segundo plano. O visitante com a pagina aberta aciona pelo timer.
+- Menos de tres: aviso formal na espera e aviso com contagem no admin. Encerramento manual continua disponivel com confirmacao explicita antes do prazo. Reset permanece com sua implementacao original.
+- Painel de informacoes na home e versao compacta na espera; datas e mensagens derivadas da configuracao. Campo de restricoes com apoio e placeholder formais, e destaque no resultado quando preenchido.
+- Nenhuma migration, alteracao de schema, rota, sessao, rate limit, nonce/CSP, privacidade ou Sattolo. Sem pacotes instalados e sem push.
+
+Skill e visual
+ui-ux-pro-max executada offline via py -3. A primeira consulta de countdown nao encontrou orientacao especifica util para contagem; a consulta mais precisa de foco retornou Focus Not Obscured (Minimum), aplicada com scroll-padding e espaco reservado. Demais detalhes seguem o pedido e as regras gerais da skill: contraste, hierarquia, icones Lucide, foco visivel e ausencia de movimento desnecessario. Novos tokens --timer-background (#24150f), --timer-foreground (#fff3df), --timer-accent (#f0c583), --timer-border (#947359), --timer-height (112px / 164px no celular). Texto creme e caramelo sobre cacau nos dois temas.
+
+Auditoria de valor duplicado
+- Home: havia GiftBadge na hero e outro no rodape comum a todos os passos do wizard, inclusive revisao. Removidos os dois; valor apenas no painel Informacoes importantes.
+- Espera: substituido o selo pelo painel compacto, com uma unica ocorrencia do valor.
+- Pre-revelacao: mantido um selo.
+- Resultado: mantido um selo.
+- Admin: mantida uma estatistica de valor, sem inserir valor no painel de prazo.
+- Login, erros e cartao de sessao nao inserem valor adicional.
+
+Ajustes adicionais e justificativas
+- Cadastro e edicao tambem adquirem o lock condicional da linha do evento na transacao de gravacao. Isso evita cadastro/edicao atravessando encerramento manual concorrente antes do prazo, sem alterar suas validacoes.
+- Rechecagem de prazo apos bcrypt: cobre cadastro iniciado antes do prazo e concluido depois, preservando PIN e validacao existentes.
+- Campos publicos deadline/serverNow em /api/status: sincronizam o timer da tela global de erro quando o layout raiz foi substituido.
+- Atualizacao do estado cliente ao detectar DRAWN: router.refresh preserva estado de componentes cliente; por isso os paineis tambem recarregam seus dados quando o timer detecta sorteio disponivel.
+- NEXT_BUILD_DIR opcional em next.config.ts, .next-verify no gitignore e exclusao dessa pasta no ESLint: permite verificar o build sem disputar a pasta .next com next dev ativo. Com a variavel ausente, comportamento anterior permanece. Next acrescentou automaticamente .next-verify/types/**/*.ts ao include de tsconfig.json. O lint chegou a analisar os arquivos gerados antes dessa exclusao; o erro foi corrigido ignorando o artefato, sem relaxar regras do codigo-fonte.
+
+Verificacao
+- npm run typecheck: aprovado.
+- npm test: aprovado.
+- npm run test:vitest: 106 testes aprovados em 11 arquivos (14 novos casos: 6 sorteio automatico, 5 configuracao/relogio e 3 casos nas APIs (fronteiras e encerramento concorrente)).
+- npm run lint: aprovado sem avisos.
+- npm run build bloqueado por EPERM na substituicao do engine Prisma (arquivo em uso).
+- Primeiro Next build direto: compilacao, lint e tipos aprovados; coleta falhou com invariant de /_not-found. Ha processos Node ativos; colisao de .next e uma hipotese, nao uma causa confirmada.
+- Build isolado: aprovado com NEXT_BUILD_DIR=.next-verify, compilacao, lint, tipos e 14 paginas geradas. Primeira tentativa isolada bloqueou nas fontes Google; reutilizado apenas o cache local de .next/cache, mantendo o proxy externo fechado.
+- Concorrencia testada com modelo de transacoes serializadas e rollback. Nao foi usado banco PostgreSQL real nos testes. Verificacao real com abas simultaneas consta abaixo.
+- Nao houve navegador automatizado disponivel: console/CSP, hidratacao, dimensoes reais e navegacao por teclado devem ser confirmados manualmente. Nao foram adicionados scripts inline, estilos inline ou origens externas; CSP/nonce nao foram alterados.
+
+Checklist manual pendente
+[ ] Timer em /, /entrar, /sorteio, /admin, /admin/login, erro de pagina e erro global.
+[ ] Celular 375px e paisagem: timer nao cobre header, campos nem foco, safe area respeitada, sem rolagem horizontal.
+[ ] Tema claro e escuro: faixa, blocos, paineis, alertas e restricoes legiveis. Reduced-motion sem movimento adicional.
+[ ] Relogio do dispositivo adiantado/atrasado: contador alinhado a serverNow, sem aviso de hidratacao no console.
+[ ] Em ambiente de teste, configurar REGISTRATION_DEADLINE proximo ao horario atual, com offset; reiniciar app. Override invalido deve falhar na inicializacao.
+[ ] Antes do prazo, cadastro e edicao permitidos. No prazo e depois, POST/PATCH diretos retornam 403/REGISTRATION_CLOSED e nenhuma gravacao.
+[ ] Home apos o prazo: aviso formal + Entrar com meu PIN. Com sessao, cartao de participante preservado.
+[ ] Com tres ou mais participantes, abrir varias abas/requisicoes apos o prazo: um unico conjunto de atribuicoes; repetir reveal e confirmar estabilidade e privacidade.
+[ ] Com dois participantes, nao gerar atribuicoes; espera com aviso do organizador e admin com contagem e minimo exigido.
+[ ] Antes do prazo, confirmacao do botao manual avisa que encerra antecipadamente; cancelar nao altera o evento.
+[ ] Valor uma unica vez por tela; revisao sem selo. Conferir textos de datas, andar e restricoes alimentares.
+[ ] Resultado com restricoes preenchidas tem icone e titulo Restri??es informadas; sem restricoes nao mostra alerta vazio.
+[ ] Conferir console sem violacoes CSP e sem erros de hidratacao.
+[ ] Retirar override de teste ao terminar; nao executar seed/reset no evento real para estes ensaios.
+
+Arquivos alterados/adicionados
+.env.example
+.gitignore
+README.md
+next.config.ts
+src/app/admin/page.tsx
+src/app/api/admin/close-registration/route.ts
+src/app/api/auth/login/route.ts
+src/app/api/draw/me/route.ts
+src/app/api/draw/reveal/route.ts
+src/app/api/participants/me/route.ts
+src/app/api/participants/route.ts
+src/app/api/status/route.ts
+src/app/global-error.tsx
+src/app/globals.css
+src/app/layout.tsx
+src/app/sorteio/page.tsx
+src/components/AdminClient.tsx
+src/components/HomeClient.tsx
+src/components/draw/DrawClient.tsx
+src/components/forms/ParticipantForm.tsx
+src/components/forms/wizard/RegistrationWizard.tsx
+src/lib/env.ts
+tests/api.test.ts
+src/lib/event-config.ts
+src/lib/server-event-config.ts
+src/lib/close-registration.ts
+src/components/EventTimer.tsx
+src/components/EventInformation.tsx
+tests/event-config.test.ts
+tests/automatic-draw.test.ts
+docs/relatorio-fase-23.txt
+
+Arquivos de configuracao adicionais: eslint.config.mjs e tsconfig.json.

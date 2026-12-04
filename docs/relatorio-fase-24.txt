@@ -1,0 +1,88 @@
+FASE 24 - LAYOUT COMPACTO
+
+Escopo desta fase
+Alteracoes somente na apresentacao e interacoes visuais. O workspace ja continha as alteracoes da fase 23 ao iniciar: elas foram preservadas. Nenhuma alteracao nesta fase em logica de prazo, polling/sincronizacao, sorteio, sessoes, API, banco, CSP/nonce, textos formais ou regras de validacao/navegacao do wizard. Sem instalacao de pacotes e sem push.
+
+Arquivos desta fase
+src/app/globals.css - escala compacta, timer, areas reservadas, dialogo, responsividade e login.
+src/components/EventTimer.tsx - apenas extracao da apresentacao para TimerDisplay; efeitos de sincronizacao e refresh permanecem iguais.
+src/components/TimerDisplay.tsx (novo) - apresentacao responsiva, minimizar/expandir e popover.
+src/components/HomeInformation.tsx (novo) - painel desktop e dialogo inferior no celular.
+src/components/HomeClient.tsx - classe de layout da home e uso de HomeInformation.
+src/components/forms/wizard/RegistrationWizard.tsx - apenas tamanho visual dos avatares de 52 para 48 px.
+docs/relatorio-fase-24.txt - este relatorio.
+
+Skill
+ui-ux-pro-max executada localmente via py -3, sem internet. Consulta modal focus trap retornou Modal Dialog Focus, aplicada com dialog.showModal(), foco inicial, confinamento de Tab/Shift+Tab, Escape e retorno ao abridor. Usadas as regras da skill para densidade, foco visivel, alvos de toque, contraste, tipografia e reduced-motion.
+
+Decisoes por tamanho
+Desktop >= 1024 px:
+- Timer de 216px no canto inferior direito, margem de 16px e vidro com tokens do tema.
+- Botao de minimizar com alvo de 44px; circulo minimizado de 48px com relogio e dias restantes. sessionStorage guarda apenas event-timer-minimized=true/false. Sem preferencia anterior, altura <720px inicia minimizado.
+- Faixa lateral de 248px reservada no layout para impedir sobreposicao do widget com qualquer texto ou controle. Somente a propria caixa recebe pointer-events; area restante nao intercepta cliques.
+- Titulo maximo de 44px e peso 600, duas linhas nos desktops verificados. Colunas alinhadas pelo topo, cabecalho e painel compactados. Informacoes extensas rolam dentro do painel sem cortar os textos.
+Tablet 768-1023 px:
+- Timer em pilula no topo e duas colunas compactas. A altura reservada acompanha a safe area e o popover, sem cobrir o cabecalho.
+Celular <768 px:
+- Cabecalho de uma linha e titulo de 20px em uma linha. Subtitulo e eyebrow escondidos visualmente. Sem alterar suas copias.
+- Wizard aparece na primeira dobra. Informacoes ficam num botao abaixo do cartao, abrindo dialogo inferior com os mesmos textos formais e uma unica exibicao do valor do chocolate.
+- Altura acompanha 100dvh, com margem lateral de 12px. Apenas conteudo da etapa rola; progresso, privacidade e botoes permanecem estaveis no cartao. Rodape de acoes fica ancorado no final desse cartao, fora da area rolavel, acima do botao de informacoes e da safe area.
+- Avatares em quatro colunas, 48px; chips com alvo minimo de 44px; textareas de duas linhas, com field-sizing:content onde suportado e limite de altura para manter conteudo acessivel. Textos formais de apoio preservados integralmente.
+- Login compactado e iconografia redundante escondida no celular; aviso de sucesso e formulario ficam visiveis em 360x640.
+Timer em telas <1024 px:
+- Pilula visual de 30px com fonte de 12px, dentro de alvo de toque de 44px. O espaco de 44px reservado concilia a pilula fina com o alvo acessivel.
+- Popover nativo com segundos e prazo completo; fecha por toque fora, Esc ou depois de 8s. Ao abrir, reserva 160px adicionais e reduz a area rolavel do wizard, evitando sobreposicao com textos/campos.
+- Estados curtos apos o prazo, role=timer e aria-live=off preservados em cada apresentacao visivel.
+
+Ajustes adicionais e justificativas
+- Reserva de faixa lateral no desktop: evita que a caixa flutuante cubra conteudo em paginas longas, em vez de depender de posicionamento sobre o formulario.
+- Reserva extra durante o popover: impede que os detalhes do prazo cubram cabecalho e campos. Ha mudanca temporaria de altura do conteudo, sem alterar nenhum estado do formulario.
+- Links interativos ganharam altura minima de 44px; nao apenas os botoes, para manter acessibilidade ao compactar.
+- Textos formais nao foram encurtados: a etapa de gostos rola internamente para conciliar a copia integral com a tela pequena.
+- Preferencias do timer e abertura de dialogo/popover sao apenas estado visual. Nao foram acrescentados dados pessoais ao armazenamento.
+
+Verificacao visual e de interacao
+Edge headless instalado no ambiente, controlado por CDP com Node nativo; nenhum pacote adicionado. Perfil temporario isolado. Home capturada nos cinco tamanhos e nos dois temas. Todas as dimensoes da pagina coincidiram com a viewport, sem rolagem horizontal nem rolagem da pagina na home.
+- 360x640, dark: pagina 360x640; wizard y=128 ate 580.
+- 360x640, light: pagina 360x640; wizard y=128 ate 580.
+- 390x844, dark: pagina 390x844; wizard y=128 ate 784.
+- 390x844, light: pagina 390x844; wizard y=128 ate 784.
+- 768x1024, dark: pagina 768x1024; wizard y=112 ate 757.
+- 768x1024, light: pagina 768x1024; wizard y=112 ate 757.
+- 1366x768, dark: pagina 1366x768; wizard y=68 ate 713.
+- 1366x768, light: pagina 1366x768; wizard y=68 ate 713.
+- 1920x1080, dark: pagina 1920x1080; wizard y=68 ate 713.
+- 1920x1080, light: pagina 1920x1080; wizard y=68 ate 713.
+
+Interacoes verificadas:
+- Wizard completo em 360x640: nome, avatar, marcas, restricoes, codigo, PIN, confirmacao e revisao; navegacao ate /entrar?cadastro=sucesso&nome=Teste%20visual.
+- POST de cadastro interceptado e respondido no navegador com fixture 201: nenhum participante real foi criado. A tela de login foi carregada de verdade.
+- Login com aviso de sucesso: altura total da pagina 640px em viewport 360x640.
+- Dialogo: abre, foco preso ao pressionar Tab, fecha por Esc e por clique fora, retorna foco ao abridor.
+- Timer: minimizar gravou true em sessionStorage, expandir funcionou, janela 1366x680 iniciou minimizada ao remover a preferencia anterior.
+- Popover: abriu e fechou automaticamente apos 8s. Detalhes ficaram acima do cabecalho, que foi deslocado pelo espaco reservado.
+- Console sem excecoes JavaScript, violacoes CSP ou erros de hidratacao nas navegacoes inspecionadas.
+- Evidencias locais, ignoradas pelo Git: coverage/phase24/results.json, screenshots PNG e check.cjs. Artefatos de navegador sao temporarios, separados do codigo do produto.
+- Areas autenticadas /sorteio e /admin nao foram acessadas com credenciais reais nesta fase. Recebem o mesmo timer global e os refinamentos CSS; verificacao com conta real permanece na checklist.
+
+Verificacao automatizada
+- npm run typecheck: aprovado.
+- npm test: aprovado (All tests passed).
+- npm run test:vitest: 106 testes aprovados em 11 arquivos.
+- npm run lint: aprovado. O primeiro lint encontrou arquivos gerados no perfil temporario do navegador; perfil movido para a pasta de artefatos ja ignorada, sem relaxar regras do codigo-fonte.
+- npm run build: bloqueado por EPERM ao substituir o engine Prisma em uso.
+- npx --no-install next build com NEXT_BUILD_DIR=.next-verify, telemetria desligada e proxy local fechado: aprovado, compilacao, tipos, lint e 14 paginas geradas.
+- Nenhuma nova origem, script inline ou estilo inline foi acrescentado. Reduced-motion continua respeitado; novas apresentacoes nao adicionam animacao.
+
+Checklist manual
+[ ] Desktop: minimizar, expandir, navegar e confirmar preferencia na mesma aba; abrir nova sessao para conferir o comportamento inicial.
+[ ] Janela com altura menor que 720px, sem preferencia salva: timer minimizado.
+[ ] Celular: tocar a pilula, ver segundos/prazo e fechar por toque fora, Esc ou timeout; nenhum controle coberto.
+[ ] Completar as cinco etapas em 360x640 e 390x844, com teclado virtual real aberto. Conteudo deve continuar rolavel sem cobrir o campo em foco.
+[ ] Conferir avatares pelo teclado, chips e erros de validacao, sem mudanca das regras do wizard.
+[ ] Dialogo de informacoes: Tab/Shift+Tab, Esc, botao fechar, toque fora e retorno do foco; valor exibido somente ali na home mobile.
+[ ] Temas claro/escuro nos cinco tamanhos, zoom/aumento de texto e reduced-motion.
+[ ] Cadastro real autorizado ate a tela de login, entrar, espera e resultado. Conferir timer nas paginas autenticadas e no admin.
+[ ] Timer em /admin/login e paginas de erro; verificar estados de inscricoes encerradas e sorteio disponivel.
+[ ] Confirmar leitura dos textos formais integrais no painel rolavel e nas restricoes alimentares.
+[ ] Conferir console/CSP com as extensoes e o navegador usados pela empresa.

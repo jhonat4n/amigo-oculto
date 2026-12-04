@@ -1,4 +1,6 @@
 "use client";
+import { useEventTiming } from "@/components/EventTimer";
+import { registrationClosedMessage } from "@/lib/event-config";
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
@@ -16,6 +18,7 @@ export type ParticipantProfile = { name: string; avatar: AvatarKey; categories: 
 
 
 export function ParticipantForm({ initial, edit = false, onSaved, onRegistered }: { initial?: Partial<ParticipantProfile>; edit?: boolean; onSaved?: () => void; onRegistered?: (name: string) => void }) {
+  const { deadline } = useEventTiming();
   const router = useRouter();
   const [name, setName] = useState(initial?.name ?? "");
   const [avatar, setAvatar] = useState<AvatarKey>(initial?.avatar && AVATAR_KEYS.includes(initial.avatar) ? initial.avatar : "raposa");
@@ -47,6 +50,7 @@ export function ParticipantForm({ initial, edit = false, onSaved, onRegistered }
         router.replace("/entrar?erro=sessao-expirada");
         return;
       }
+      if (response.status === 403 && data.code === "REGISTRATION_CLOSED") { setError(registrationClosedMessage(deadline)); return; }
       if (!response.ok) {
         setError(data.error ?? "Não foi possível salvar seus dados.");
         return;
@@ -85,7 +89,7 @@ export function ParticipantForm({ initial, edit = false, onSaved, onRegistered }
           </div>
         </fieldset>
         <div className="field-block"><label htmlFor="likes">Gosto de <span className="label-hint">(opcional se escolher uma marca)</span></label><Textarea id="likes" value={likes} onChange={(event) => setLikes(event.target.value)} maxLength={300} rows={3} placeholder="Ex.: ao leite, com amendoim, trufado, barra grande..." /></div>
-        <div className="field-block"><label htmlFor="dislikes">Prefiro evitar <span className="label-hint">(opcional)</span></label><Textarea id="dislikes" value={dislikes} onChange={(event) => setDislikes(event.target.value)} maxLength={300} rows={2} placeholder="Ex.: alergia a amendoim, sem lactose, não gosto de recheio de licor" /></div>
+        <div className="field-block"><label htmlFor="dislikes">Prefiro evitar (restrições alimentares)</label><p className="field-help" id="diet-help">Informe aqui qualquer restrição, como intolerância à lactose, alergias a amendoim ou castanhas, ou diabetes.</p><Textarea aria-describedby="diet-help" id="dislikes" value={dislikes} onChange={(event) => setDislikes(event.target.value)} maxLength={300} rows={2} placeholder="Ex.: intolerância à lactose" /></div>
       </section>
 
       {!edit && <section className="form-section" aria-labelledby="access-title">

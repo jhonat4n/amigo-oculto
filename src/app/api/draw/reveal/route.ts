@@ -1,3 +1,4 @@
+import { ensureDrawIfDue } from "@/lib/close-registration";
 import { db, getEvent } from "@/lib/db";
 import { getSessionParticipant, sessionInvalidResponse } from "@/lib/auth";
 import { isSameOrigin, logRouteError, noStoreError, noStoreJson } from "@/lib/http";
@@ -13,6 +14,7 @@ export async function POST(request: Request) {
     if (!isSameOrigin(request)) return noStoreError("Origem da requisição inválida.", 403);
     const participant = await getSessionParticipant();
     if (!participant) return sessionInvalidResponse();
+    await ensureDrawIfDue();
     const event = await getEvent();
     if (event.status !== "DRAWN") return noStoreError("O sorteio ainda não foi liberado.", 409);
     const current = await db.participant.findUnique({ where: { id: participant.id }, select: { id: true, giftToCiphertext: true, revealedAt: true } });

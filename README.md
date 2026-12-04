@@ -165,3 +165,5 @@ O build usa `prisma generate && next build`; o deploy da Vercel deve usar `prism
 Para testes, crie um branch/banco separado no Neon, gere uma `DATABASE_URL` pooled e uma `DIRECT_URL` direta para esse branch, configure essas variáveis no ambiente de testes e execute `npx prisma migrate deploy` antes dos testes. Nunca use o branch de produção para dados de teste.
 
 O seed de demonstração só é executado por comando explícito (`npx tsx prisma/seed.ts`) e é bloqueado quando `NODE_ENV=production`. Antes do uso real, apague os dados de demonstração pelo botão **Reiniciar evento** no painel administrativo.
+
+Prazo de inscrição: 08/12/2026, às 18h00 (America/Sao_Paulo). Override opcional por `REGISTRATION_DEADLINE`, em ISO com offset explícito; valor inválido impede a inicialização. Troca prevista para 10/12/2026, às 15h00, no 7º andar. O sorteio automático ocorre no primeiro acesso aos pontos de entrada após o prazo, com ao menos três participantes, usando a mesma rotina do botão administrativo. Sem acessos, não há execução em segundo plano.

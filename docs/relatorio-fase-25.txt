@@ -1,0 +1,100 @@
+FASE 25 - HOME CENTRALIZADA E WIZARD EM QUATRO PASSOS
+
+Escopo
+Esta fase substitui o layout da Fase 24. Os arquivos de backend, API, prazo, sorteio automatico, sessoes, banco, criptografia, CSP/nonce e o schema compartilhado de validacao nao foram alterados nesta fase. O workspace ja possuia mudancas das fases anteriores; elas foram preservadas. Sem internet, instalacao de pacotes ou push.
+
+Skill
+ui-ux-pro-max executada offline via py -3. Consulta responsive form hierarchy retornou Heading Hierarchy e Submit Feedback, consideradas no acabamento e na preservacao dos estados de envio/erro. Medidas explicitas do pedido prevalecem sobre as sugestoes gerais da skill. Nenhum navegador foi usado nesta fase: a verificacao responsiva e de orcamento vertical foi feita pela estrutura e pelos valores CSS, sem alegar inspecao visual ou de console.
+
+Arquivos alterados nesta fase
+src/app/globals.css
+src/components/HomeClient.tsx
+src/components/HomeInformation.tsx
+src/components/EventInformation.tsx
+src/components/TimerDisplay.tsx
+src/components/forms/wizard/RegistrationWizard.tsx
+src/components/forms/wizard/steps.ts
+tests/wizard.test.ts
+docs/relatorio-fase-25.txt
+
+Container e abertura - classes e valores
+- .page-shell.home-page: width:100%; max-width:1120px; margin:0 auto; padding:0 32px 16px. Equivalente a mx-auto w-full max-w-[1120px] px-8, com box-sizing:border-box.
+- .home-page > .screen-header: height:72px; margin:0. Mesmo container da home, sem a faixa lateral de 248px da fase anterior. Padding simetrico.
+- .home-opening: min-height:150px; padding:16px 0 24px; text-align:center.
+- .home-opening h1: Playfair, font-weight:600; font-size:clamp(32px,3.4vw,44px); line-height:1.15; letter-spacing:-.01em. Carinho em italico e acento do tema. Sem limite artificial em ch que obrigue multiplas linhas.
+- Eyebrow: Inter 12px, uppercase pelo estilo existente. Subtitulo:16px; max-width:640px; margin:auto; uma linha em desktop >=1024px.
+- .home-grid: display:grid; grid-template-columns:repeat(12,minmax(0,1fr)); gap:32px; align-items:start.
+- .home-information-desktop: grid-column:span 5. .wizard-card:grid-column:span 7; align-self:start. Nenhuma coluna estica a outra.
+- Brilho discreto atras do wizard via radial-gradient com --home-glow. Fundo cacau/creme e tokens dos temas preservados.
+
+Informacoes importantes
+- .home-event-information: padding:24px; border-radius:24px; altura natural; max-height:none; overflow:visible. Sem rolagem interna e sem corte dos textos.
+- Titulo: Playfair 16px, peso600. Lista: cinco itens, gap14px, icones Lucide18px; cada item usa grid 18px + minmax(0,1fr), gap12px.
+- Rotulos: Inter13px em negrito; valores:14px, line-height1.5.
+- Copias resumidas exatamente conforme a Fase25; datas continuam derivadas da configuracao do evento e respeitam override. Valor uma unica vez no painel visivel.
+- Removidos os tres passos e a frase de privacidade da antiga coluna esquerda.
+- EventInformation recebeu a variante home para compartilhar as cinco linhas com o dialogo, preservando os textos formais anteriores da tela de espera.
+
+Wizard em quatro passos
+- STEP_LABELS: Perfil, Gostos, Acesso, Revisao. Indices internos 0,1,2,3.
+- Perfil valida name+avatar pelo MESMO registerSchema existente. Gostos preserva marca OU texto, limites e sanitizacao; Acesso preserva codigo, PIN e confirmacao; Revisao valida todos os campos.
+- Nome duplicado -> Perfil (0). Codigo/PIN -> Acesso (2). Erro generico -> Revisao (3). Payload enviado permanece igual e nao inclui confirmPin.
+- .wizard-card: padding28px; border-radius24px; min-height420px; height:auto. .registration-wizard:min-height364px (420 menos os paddings), sem altura fixa.
+- Barra6px; Passo X de 4; rotulos desktop12px. Titulos/instrucoes redundantes da etapa ficam ocultos visualmente; o passo atual, labels e erros continuam visiveis.
+- .wizard-content: height:auto; min-height:0; max-height:none; overflow:visible. Nenhuma rolagem interna no desktop, em nenhum dos paineis.
+- Perfil: nome acima da legenda Escolha seu avatar. Grade desktop6x2, gap8px, circulos56px, rotulos12px/line-height1.2. Selecionado: outline2px accent com offset2px no circulo, sem fundo ou caixa pesada. Foco do grupo acessivel pelo id wizard-avatar.
+- Inputs48px, raio14px, padding10px 12px. Textareas rows=3, min-height84px; sem altura maxima ou rolagem artificial no conteudo.
+- Chips36px de altura,13px de texto, gap6px. Gostos em duas colunas no desktop.
+- Rodape: botoes48px, raio14px, gap12px; primario caramelo no escuro e cacau no claro, usando tokens existentes. Depois, uma unica frase de privacidade12px com ShieldCheck14px e o link de entrada12px.
+- Card e painel com borda1px, cor derivada de 40% do token border, e sombra suave0 12px 32px.
+
+Celular e tablet
+- <768px: container com12px laterais; header56px; titulo clamp(24px,6.6vw,26px), ate duas linhas; eyebrow e subtitulo ocultos.
+- Informacoes desktop ocultas. Icone Info36px de alvo no cabecalho do wizard abre dialogo inferior nativo: foco preso em Tab/Shift+Tab, botao fechar44px, Esc, toque fora e retorno do foco ao abridor. Mesmas cinco linhas; nenhum selo de valor no wizard.
+- Wizard padding16px, raio24px, min-height420px. Avatares4x3, circulos44px, labels12px, gap6px.
+- Acoes sticky no fim do cartao, bottom:env(safe-area-inset-bottom), fora da area rolavel e com fundo opaco suficiente. Campos nunca sao colocados sob uma faixa fixa de viewport.
+- Excecao expressamente solicitada: apenas Gostos no celular pode rolar internamente, com max-height:max(180px,calc(100dvh - 390px)); progresso e rodape ficam fora dessa area. Perfil, Acesso e Revisao usam altura natural e, se necessario, rolagem normal da pagina para preservar campos e erros.
+- 768-1023px: container24px laterais, grade5/7 com gap24px, padding20px no wizard, avatares4 colunas44px para evitar apertar seis circulos em uma coluna estreita.
+
+Timer
+- TimerDisplay agora tem somente uma pilula e um popover nativo. Removidos circulo, botao minimizar, timeout de oito segundos e leitura/escrita de sessionStorage. Clicar a pilula novamente alterna o popover; toque fora/Esc tambem fecham.
+- Desktop: position:fixed; right/bottom:max(16px,safe-area). Pilula40px, border-radius999px, font-size14px, tabular-nums; icone16px, padding horizontal16px; vidro com surface+blur16px. Alvo desktop44px.
+- Celular <768px: pilula30px em faixa reservada de32px+safe-area-top, fonte12px. body recebe exatamente essa reserva, sem rail lateral.
+- Popover compacto320x128px no topo, com rotulo, segundos e prazo completo. Ao abrir, reserva temporariamente152px de altura (180px+safe-area no celular) para nao cobrir cabecalho, textos ou controles. A escolha de mostrar detalhes no topo, mesmo com pilula inferior no desktop, evita sobreposicao e foi adotada para atender a regra de nao cobrir conteudo.
+- EventTimer e seus efeitos de sincronizacao, polling, router.refresh, prazo e estados do evento nao foram alterados nesta fase. role=timer e aria-live=off mantidos.
+
+Acabamento e ajustes adicionais
+- Blocos CSS de Cadastro progressivo e Fase24 foram substituidos, removendo regras de altura/overflow que causavam os problemas; nao foi empilhado um novo rail ou layout com alturas fixas.
+- Letter-spacing normalizado para nunca ficar abaixo de -.01em; tamanhos legados menores de12px normalizados para12px. Corpo16px; Inter fora de titulos principais/de cartao. H3 e textos funcionais em Inter.
+- /entrar, espera, resultado e erros receberam o mesmo raio24px, padding24px e titulos26-36px, sem hero grande. Copias e comportamento dessas telas preservados.
+- Apenas o painel da home utiliza as novas cinco frases resumidas; a variante anterior de informacoes na espera permanece para evitar alterar textos fora do pedido.
+- O icone de informacoes tambem fica disponivel no aviso de inscricoes encerradas no celular, quando nao ha wizard.
+
+Revisao mental das medidas (nao e medicao em navegador)
+- 360x640 e390x844: header56px+pilula32px, abertura curta, cartao com margens12px. Perfil pode exigir rolagem normal da pagina porque as medidas44px/3 linhas de avatares, inputs48px e rodape nao devem ser comprimidas. Somente Gostos permite a excecao de rolagem interna.
+- 768x1024: layout de tablet5/7, avatares4 colunas, texto em fluxo natural e sem rolagem horizontal projetada.
+- 1366x768: header72px, abertura aproximada150px e cartao de Perfil calculado em cerca de526px; padding inferior16px. Orcamento proximo de764px, sem altura herdada da coluna esquerda. Erros extensos, zoom ou dados longos podem ampliar a pagina, sem cortar conteudo.
+- 1920x1080: container1120px centralizado; paddings32px simetricos; mesma altura natural dos cartoes.
+- Nos dois temas, os tokens mantem os contrastes e o primario adequado ao fundo. Nao foi feita inspecao visual real nem leitura de console nesta fase.
+
+Testes e verificacao
+- npm run typecheck: aprovado.
+- npm test: aprovado (All tests passed).
+- npm run test:vitest:106 testes aprovados,11 arquivos. Casos das antigas cinco etapas atualizados para quatro; novo caso explicito verifica nome e avatar juntos no Perfil, labels, bloqueio por avatar invalido e revisao completa.
+- npm run lint: aprovado.
+- npm run build: bloqueado por EPERM ao substituir engine Prisma em uso.
+- npx --no-install next build: aprovado com NEXT_BUILD_DIR=.next-verify, telemetria desativada e proxy local fechado. Compilacao, tipos, lint e14 paginas geradas. Usadas somente dependencias/cache locais.
+- Nenhuma nova origem, script inline ou estilo inline acrescentado; CSP/nonce intactos. Ausencia de erros de console/CSP precisa ser confirmada manualmente, nao foi alegada sem navegador.
+
+Checklist manual
+[ ] Home centralizada em1366x768 e1920x1080, header72px e abertura central. Cartoes com altura propria, sem texto cortado ou rolagem interna no desktop.
+[ ] Perfil com nome e avatar juntos; testar nome vazio, nome duplicado, navegacao por teclado dos avatares e manutencao de dados ao voltar.
+[ ] Gostos, Acesso e Revisao: validar marcas OU gostos, limites de texto, codigo e PIN; erro de nome retorna Perfil, erro de codigo/PIN retorna Acesso.
+[ ] Conferir Passo1 de4 ate Passo4 de4 e payload/fluxo completo ate /entrar.
+[ ] Em360x640 e390x844: cabecalho56px, titulo24-26px,4x3 avatares44px, apenas Gostos rolavel internamente e botoes sem cobrir campos. Testar teclado virtual.
+[ ] Dialogo mobile: abrir pelo i, foco preso, Esc, fechar, toque fora e retorno de foco. Cinco linhas completas, valor uma unica vez.
+[ ] Timer nos dois temas e em todas as rotas: pilula40px desktop/30px mobile, expandir/recolher, prazo completo e estados apos o prazo. Nenhum botao de minimizar ou rail lateral.
+[ ] Conferir que a expansao do timer reserva espaco, em vez de cobrir campos. Somente a propria pilula/popover deve receber cliques.
+[ ] Conferir uma unica frase de privacidade e uma unica exibicao de valor por tela; Revisao sem selo extra.
+[ ] /entrar, espera, resultado, admin e erros: legibilidade, foco, espacamento, reduced-motion e console sem CSP/hidratacao.
+[ ] Aumentar zoom e testar textos longos: permitir rolagem da pagina em vez de ocultar campos ou erros.

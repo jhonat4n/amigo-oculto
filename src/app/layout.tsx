@@ -1,3 +1,6 @@
+import { EventTimer } from "@/components/EventTimer";
+import { now } from "@/lib/event-config";
+import { registrationDeadline } from "@/lib/server-event-config";
 import { APP_NAME } from "@/lib/constants";
 import type { Metadata } from "next";
 import { cookies } from "next/headers";
@@ -21,7 +24,7 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
   const theme = themeCookie === "light" ? "light" : "dark";
   return (
     <html lang="pt-BR" data-theme={theme}>
-      <body className={`${sans.variable} ${display.variable}`}>{children}</body>
+      <body className={`${sans.variable} ${display.variable}`}><EventTimer deadline={registrationDeadline()} serverNow={now()}>{children}</EventTimer></body>
     </html>
   );
 }

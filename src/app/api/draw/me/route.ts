@@ -1,3 +1,4 @@
+import { ensureDrawIfDue } from "@/lib/close-registration";
 import { db, getEvent } from "@/lib/db";
 import { getSessionParticipant, sessionInvalidResponse } from "@/lib/auth";
 import { logRouteError, noStoreError, noStoreJson } from "@/lib/http";
@@ -8,6 +9,7 @@ export async function GET() {
   try {
     const participant = await getSessionParticipant();
     if (!participant) return sessionInvalidResponse();
+    await ensureDrawIfDue();
     const event = await getEvent();
     if (event.status !== "DRAWN") return noStoreJson({ revealed: false, status: event.status });
     const current = await db.participant.findUnique({ where: { id: participant.id }, select: { id: true, giftToCiphertext: true, revealedAt: true } });

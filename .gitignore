@@ -9,3 +9,6 @@ coverage
 !.env.example
 prisma/*.db
 prisma/*.db-journal
+
+# Saida isolada de verificacao, sem disputar .next com next dev
+/.next-verify/

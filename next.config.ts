@@ -5,6 +5,7 @@ const developmentOrigins = process.env.NODE_ENV === "development"
   : undefined;
 
 const nextConfig: NextConfig = {
+  distDir: process.env.NEXT_BUILD_DIR || ".next",
   reactStrictMode: true,
   allowedDevOrigins: developmentOrigins,
   async headers() {

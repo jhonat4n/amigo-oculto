@@ -1,4 +1,6 @@
 "use client";
+import { useEventTiming } from "./EventTimer";
+import { formatEventDateTime } from "@/lib/event-config";
 
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
@@ -15,6 +17,7 @@ type Participant = { id: string; name: string; revealed: boolean };
 type Status = { status: "REGISTRATION" | "DRAWN"; participantCount: number; minGiftValue: number };
 
 export function AdminClient() {
+  const { closed, deadline, drawn: timerDrawn } = useEventTiming();
   const [status, setStatus] = useState<Status | null>(null);
   const [participants, setParticipants] = useState<Participant[]>([]);
   const [error, setError] = useState("");
@@ -36,7 +39,7 @@ export function AdminClient() {
     }
   }, []);
 
-  useEffect(() => { void load(); }, [load]);
+  useEffect(() => { void load(); }, [load, timerDrawn]);
 
   async function action(url: string, options?: RequestInit) {
     setLoading(true); setError(""); setMessage("");
@@ -52,7 +55,8 @@ export function AdminClient() {
     } finally { setLoading(false); }
   }
 
-  async function closeRegistration() { await action("/api/admin/close-registration", { method: "POST" }); }
+  async function closeRegistration() {
+    if (!window.confirm(closed ? "Encerrar as inscrições e gerar o sorteio agora?" : "Esta ação encerra as inscrições antes do prazo. Deseja continuar?")) return; await action("/api/admin/close-registration", { method: "POST" }); }
   async function resetPin(id: string, name: string) { const data = await action(`/api/admin/participants/${id}/reset-pin`, { method: "POST" }); if (data?.pin) setMessage(`Novo PIN de ${displayName(name)}: ${data.pin} (anote agora; ele não será exibido novamente).`); }
   async function remove(id: string) { if (window.confirm("Remover este participante?")) await action(`/api/admin/participants/${id}`, { method: "DELETE" }); }
   async function reset() { if (window.prompt("Digite RESETAR para reiniciar o evento.") === "RESETAR") await action("/api/admin/reset", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ confirmation: "RESETAR" }) }); }
@@ -61,7 +65,7 @@ export function AdminClient() {
   if (unauthorized) return <main className="page-shell"><ScreenHeader /><Card className="state-card admin-state-card"><span className="auth-icon"><LockKeyhole size={22} /></span><span className="eyebrow">Área restrita</span><h1>Painel do organizador</h1><p className="muted">Entre como administrador para acompanhar as inscrições.</p><Link className="ui-button ui-button-primary" href="/admin/login">Ir para login</Link></Card></main>;
   if (!status) return <main className="page-shell"><ScreenHeader /><div className="admin-loading"><Skeleton className="skeleton-line skeleton-line-wide" /><Skeleton className="skeleton-block" /><Skeleton className="skeleton-block" /><span className="sr-only">Carregando painel...</span></div></main>;
 
-  return <main className="page-shell admin-page"><ScreenHeader /><header className="admin-header"><div><span className="eyebrow">Painel privado</span><h1>{status.status === "REGISTRATION" ? "Inscrições" : "Sorteio liberado"}</h1><p className="muted">Organize a rodada com tranquilidade.</p></div><div className="header-actions"><Button variant="secondary" onClick={() => void load()}><RefreshCw size={16} /> Atualizar</Button><Button variant="ghost" onClick={() => void logout()}><LogOut size={16} /> Sair do admin</Button></div></header>{error && <Alert>{error}</Alert>}{message && <Alert tone="success">{message}</Alert>}<div className="stats-grid"><Stat icon={<UserRound size={18} />} value={String(status.participantCount)} label="inscritos" /><Stat icon={<GiftIcon />} value={GIFT_VALUE_RANGE_LABEL} label="valor do chocolate" /><Stat icon={<Check size={18} />} value={String(participants.filter((item) => item.revealed).length)} label="já revelaram" /></div><Card className="admin-card"><div className="panel-heading"><div><h2>Participantes</h2><p className="muted small">A relação de quem tirou quem nunca aparece neste painel.</p></div>{status.status === "REGISTRATION" && <Button disabled={loading || participants.length < 3} onClick={() => void closeRegistration()}>Encerrar inscrições</Button>}</div>{participants.length === 0 ? <div className="empty-state"><span className="empty-mark" aria-hidden="true">✦</span><p>Nenhuma inscrição ainda.</p></div> : <div className="participant-list">{participants.map((participant) => <div className="participant-row" key={participant.id}><div className="participant-name"><span className="participant-dot"><UserRound size={15} /></span><span>{displayName(participant.name)}</span></div><span className={`status-pill ${participant.revealed ? "done" : ""}`}>{participant.revealed ? "Revelou" : "Aguardando"}</span>{status.status === "REGISTRATION" && <div className="row-actions"><Button variant="ghost" title="Gerar novo PIN" aria-label={`Gerar novo PIN para ${displayName(participant.name)}`} onClick={() => void resetPin(participant.id, participant.name)}><KeyRound size={16} /></Button><Button variant="ghost" title="Remover participante" aria-label={`Remover ${displayName(participant.name)}`} onClick={() => void remove(participant.id)}><Trash2 size={16} /></Button></div>}</div>)}</div>}</Card><Button variant="danger" onClick={() => void reset()}><Trash2 size={16} /> Reiniciar evento</Button></main>;
+  return <main className="page-shell admin-page"><ScreenHeader /><header className="admin-header"><div><span className="eyebrow">Painel privado</span><h1>{status.status === "REGISTRATION" ? "Inscrições" : "Sorteio liberado"}</h1><p className="muted">Organize a rodada com tranquilidade.</p></div><div className="header-actions"><Button variant="secondary" onClick={() => void load()}><RefreshCw size={16} /> Atualizar</Button><Button variant="ghost" onClick={() => void logout()}><LogOut size={16} /> Sair do admin</Button></div></header>{error && <Alert>{error}</Alert>}{message && <Alert tone="success">{message}</Alert>}<section className="event-information"><h2>Prazo de inscrição</h2><p>{formatEventDateTime(deadline)}</p><p>Status: {status.status === "DRAWN" ? "Sorteio disponível" : closed ? "Prazo encerrado" : "Inscrições abertas"} · {status.participantCount} participantes</p>{closed && status.status !== "DRAWN" && status.participantCount < 3 && <Alert>Prazo encerrado com {status.participantCount} participantes. São necessários pelo menos 3 para disponibilizar o sorteio.</Alert>}</section><div className="stats-grid"><Stat icon={<UserRound size={18} />} value={String(status.participantCount)} label="inscritos" /><Stat icon={<GiftIcon />} value={GIFT_VALUE_RANGE_LABEL} label="valor do chocolate" /><Stat icon={<Check size={18} />} value={String(participants.filter((item) => item.revealed).length)} label="já revelaram" /></div><Card className="admin-card"><div className="panel-heading"><div><h2>Participantes</h2><p className="muted small">A relação de quem tirou quem nunca aparece neste painel.</p></div>{status.status === "REGISTRATION" && <Button disabled={loading || participants.length < 3} onClick={() => void closeRegistration()}>Encerrar inscrições</Button>}</div>{participants.length === 0 ? <div className="empty-state"><span className="empty-mark" aria-hidden="true">✦</span><p>Nenhuma inscrição ainda.</p></div> : <div className="participant-list">{participants.map((participant) => <div className="participant-row" key={participant.id}><div className="participant-name"><span className="participant-dot"><UserRound size={15} /></span><span>{displayName(participant.name)}</span></div><span className={`status-pill ${participant.revealed ? "done" : ""}`}>{participant.revealed ? "Revelou" : "Aguardando"}</span>{status.status === "REGISTRATION" && <div className="row-actions"><Button variant="ghost" title="Gerar novo PIN" aria-label={`Gerar novo PIN para ${displayName(participant.name)}`} onClick={() => void resetPin(participant.id, participant.name)}><KeyRound size={16} /></Button><Button variant="ghost" title="Remover participante" aria-label={`Remover ${displayName(participant.name)}`} onClick={() => void remove(participant.id)}><Trash2 size={16} /></Button></div>}</div>)}</div>}</Card><Button variant="danger" onClick={() => void reset()}><Trash2 size={16} /> Reiniciar evento</Button></main>;
 }
 
 function Stat({ icon, value, label }: { icon: React.ReactNode; value: string; label: string }) { return <div className="stat-card"><span className="stat-icon">{icon}</span><strong>{value}</strong><span>{label}</span></div>; }

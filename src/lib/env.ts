@@ -17,6 +17,7 @@ const envSchema = z.object({
   ADMIN_PASSWORD: z.string().min(12, "deve ter pelo menos 12 caracteres."),
   ACCESS_CODE: z.string().min(1, "não pode ser vazio."),
   NEXT_PUBLIC_APP_URL: z.string().url().optional(),
+  REGISTRATION_DEADLINE: z.string().datetime({ offset: true, message: "REGISTRATION_DEADLINE deve ser uma data ISO válida com offset (ex.: 2026-12-08T18:00:00-03:00)." }).refine(value => /[+-]\d{2}:\d{2}$/.test(value), "Informe o offset explícito, por exemplo -03:00.").refine(value => Number.isFinite(Date.parse(value)), "Data ou offset inválido.").optional(),
 });
 
 export type AppEnv = z.infer<typeof envSchema>;
@@ -30,6 +31,7 @@ export function validateEnv(values: NodeJS.ProcessEnv = process.env): AppEnv {
     ADMIN_PASSWORD: values.ADMIN_PASSWORD,
     ACCESS_CODE: values.ACCESS_CODE,
     NEXT_PUBLIC_APP_URL: values.NEXT_PUBLIC_APP_URL,
+    REGISTRATION_DEADLINE: values.REGISTRATION_DEADLINE,
   });
   if (!parsed.success) {
     const details = parsed.error.issues.map((issue) => `${issue.path.join(".")}: ${issue.message}`).join("; ");

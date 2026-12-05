@@ -29,6 +29,7 @@ model Participant {
   avatar     String       @default("raposa")
   pinHash    String
   categories String
+  chocolateTypes String @default("[]")
   likes      String
   dislikes   String?
   giftToCiphertext String?

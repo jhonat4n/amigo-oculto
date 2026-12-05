@@ -5,9 +5,11 @@ import { registrationClosedMessage } from "@/lib/event-config";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { motion, useReducedMotion } from "framer-motion";
 import { useRouter } from "next/navigation";
-import { CHOCOLATE_BRANDS, chocolateBrandLabels } from "@/lib/chocolate-brands";
+import { CHOCOLATE_BRANDS, chocolateBrandLabels, toggleChocolateBrand } from "@/lib/chocolate-brands";
 import Link from "next/link";
 import { HomeInformation } from "@/components/HomeInformation";
+import { ChocolateTypeChips } from "../ChocolateTypeChips";
+import { chocolateTypeLabels } from "@/lib/chocolate-types";
 import { Check, ShieldCheck } from "lucide-react";
 import { Avatar, AVATARS } from "@/components/avatars";
 import { Button } from "@/components/ui/Button";
@@ -24,7 +26,7 @@ const hints = ["Use o nome pelo qual você é conhecido na empresa.", "Escolha m
 
 export function RegistrationWizard({ onRegistered }: { onRegistered: (name: string) => void }) {
   const { deadline } = useEventTiming();
-  const [data, setData] = useState<WizardData>({ name: "", avatar: "raposa", categories: [], likes: "", dislikes: "", accessCode: "", pin: "", confirmPin: "" });
+  const [data, setData] = useState<WizardData>({ name: "", avatar: "raposa", categories: [], chocolateTypes: [], likes: "", dislikes: "", accessCode: "", pin: "", confirmPin: "" });
   const [step, setStep] = useState<Step>(0);
   const [errors, setErrors] = useState<Errors>({});
   const [error, setError] = useState("");
@@ -120,12 +122,12 @@ export function RegistrationWizard({ onRegistered }: { onRegistered: (name: stri
             <div className="chip-grid" id="wizard-categories" tabIndex={-1} aria-describedby={errors.categories ? "wizard-categories-error" : undefined}>
               {CHOCOLATE_BRANDS.map(({ key: category, label, icon: Icon }) => {
                 const selected = data.categories.includes(category);
-                return <Chip key={category} selected={selected} onClick={() => change("categories", selected ? data.categories.filter(item => item !== category) : [...data.categories, category])} icon={<Icon size={15} aria-hidden="true" />}>{label}{selected && <Check size={14} aria-hidden="true" />}</Chip>;
+                return <Chip key={category} selected={selected} onClick={() => change("categories", toggleChocolateBrand(data.categories, category))} icon={<Icon size={15} aria-hidden="true" />}>{label}{selected && <Check size={14} aria-hidden="true" />}</Chip>;
               })}
             </div>{fieldError("categories")}
           </fieldset>
-          <div><label htmlFor="wizard-likes">Gosto de <span className="label-hint">(opcional com marca)</span></label><Textarea {...a11y("likes")} rows={3} maxLength={300} value={data.likes} onChange={e => change("likes", e.target.value)} placeholder="Ex.: ao leite, com amendoim, trufado, barra grande..." />{fieldError("likes")}</div>
-          <div><label htmlFor="wizard-dislikes">Prefiro evitar (restrições alimentares)</label><p className="field-help" id="wizard-diet-help">Informe aqui qualquer restrição, como intolerância à lactose, alergias a amendoim ou castanhas, ou diabetes.</p><Textarea {...a11y("dislikes")} aria-describedby={`wizard-diet-help${errors.dislikes ? " wizard-dislikes-error" : ""}`} rows={3} maxLength={300} value={data.dislikes} onChange={e => change("dislikes", e.target.value)} placeholder="Ex.: intolerância à lactose" />{fieldError("dislikes")}</div>
+          <div className="wizard-other-preferences"><ChocolateTypeChips id="wizard-chocolateTypes" value={data.chocolateTypes} onChange={keys => change("chocolateTypes", keys)} invalid={!!errors.chocolateTypes} describedBy={errors.chocolateTypes ? "wizard-chocolateTypes-error" : undefined} />{fieldError("chocolateTypes")}<label htmlFor="wizard-likes">Outras preferências (opcional)</label><Textarea {...a11y("likes")} rows={2} maxLength={300} value={data.likes} onChange={e => change("likes", e.target.value)} placeholder="Ex.: com amendoim, trufado, barra grande" />{fieldError("likes")}</div>
+          <div><label htmlFor="wizard-dislikes">Prefiro evitar (restrições alimentares)</label><p className="field-help" id="wizard-diet-help">Informe aqui qualquer restrição, como intolerância à lactose, alergias a amendoim ou castanhas, ou diabetes.</p><Textarea {...a11y("dislikes")} aria-describedby={`wizard-diet-help${errors.dislikes ? " wizard-dislikes-error" : ""}`} rows={2} maxLength={300} value={data.dislikes} onChange={e => change("dislikes", e.target.value)} placeholder="Ex.: intolerância à lactose" />{fieldError("dislikes")}</div>
         </div>}
         {step === 2 && <div className="wizard-access">
           <div><label htmlFor="wizard-accessCode">Código da empresa</label><Input {...a11y("accessCode")} maxLength={100} autoComplete="off" value={data.accessCode} onChange={e => change("accessCode", e.target.value)} />{fieldError("accessCode")}</div>
@@ -134,7 +136,7 @@ export function RegistrationWizard({ onRegistered }: { onRegistered: (name: stri
         </div>}
         {step === 3 && <div className="wizard-review">
           <div className="wizard-person"><Avatar avatar={data.avatar} size={96} /><h2>{displayName(data.name)}</h2></div>
-          <dl><dt>Marcas</dt><dd>{chocolateBrandLabels(data.categories) || "Nenhuma selecionada"}</dd><dt>Gosto de</dt><dd>{data.likes || "Não informado"}</dd><dt>Prefiro evitar</dt><dd>{data.dislikes || "Não informado"}</dd></dl>
+          <dl><dt>Marcas</dt><dd>{chocolateBrandLabels(data.categories) || "Nenhuma selecionada"}</dd><dt>Tipos</dt><dd>{chocolateTypeLabels(data.chocolateTypes) || "Não informado"}</dd><dt>Outras preferências</dt><dd>{data.likes || "Não informado"}</dd><dt>Prefiro evitar</dt><dd>{data.dislikes || "Não informado"}</dd></dl>
           {error && <Alert>{error}</Alert>}
         </div>}
       </motion.div>

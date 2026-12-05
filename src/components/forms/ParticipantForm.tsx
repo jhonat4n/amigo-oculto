@@ -4,7 +4,9 @@ import { registrationClosedMessage } from "@/lib/event-config";
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { CHOCOLATE_BRANDS, knownChocolateBrands } from "@/lib/chocolate-brands";
+import { CHOCOLATE_BRANDS, editableChocolateBrands, toggleChocolateBrand } from "@/lib/chocolate-brands";
+import { ChocolateTypeChips } from "./ChocolateTypeChips";
+import { registerSchema, updateParticipantSchema } from "@/lib/validators";
 import { Check } from "lucide-react";
 import { AVATAR_KEYS, PIN_LENGTH, type AvatarKey } from "@/lib/constants";
 import { AvatarPicker } from "@/components/avatars";
@@ -14,7 +16,7 @@ import { Chip } from "@/components/ui/Chip";
 import { Input } from "@/components/ui/Input";
 import { Textarea } from "@/components/ui/Textarea";
 
-export type ParticipantProfile = { name: string; avatar: AvatarKey; categories: string[]; likes: string; dislikes: string };
+export type ParticipantProfile = { name: string; avatar: AvatarKey; categories: string[]; chocolateTypes: string[]; likes: string; dislikes: string };
 
 
 export function ParticipantForm({ initial, edit = false, onSaved, onRegistered }: { initial?: Partial<ParticipantProfile>; edit?: boolean; onSaved?: () => void; onRegistered?: (name: string) => void }) {
@@ -22,7 +24,8 @@ export function ParticipantForm({ initial, edit = false, onSaved, onRegistered }
   const router = useRouter();
   const [name, setName] = useState(initial?.name ?? "");
   const [avatar, setAvatar] = useState<AvatarKey>(initial?.avatar && AVATAR_KEYS.includes(initial.avatar) ? initial.avatar : "raposa");
-  const [categories, setCategories] = useState<string[]>(knownChocolateBrands(initial?.categories ?? []).map(brand => brand.key));
+  const [categories, setCategories] = useState<string[]>(editableChocolateBrands(initial?.categories ?? []));
+  const [chocolateTypes, setChocolateTypes] = useState<string[]>(initial?.chocolateTypes ?? []);
   const [likes, setLikes] = useState(initial?.likes ?? "");
   const [dislikes, setDislikes] = useState(initial?.dislikes ?? "");
   const [pin, setPin] = useState("");
@@ -31,19 +34,22 @@ export function ParticipantForm({ initial, edit = false, onSaved, onRegistered }
   const [loading, setLoading] = useState(false);
 
   function toggleCategory(category: string) {
-    setCategories((current) => current.includes(category) ? current.filter((item) => item !== category) : [...current, category]);
+    setCategories(current => toggleChocolateBrand(current, category));
   }
 
   async function submit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setError("");
+    const payload = { name, avatar, categories: editableChocolateBrands(categories), chocolateTypes, likes, dislikes, ...(edit ? {} : { pin, accessCode }) };
+    const parsed = (edit ? updateParticipantSchema : registerSchema).safeParse(payload);
+    if (!parsed.success) { setError(parsed.error.issues[0].message); return; }
     setLoading(true);
     try {
       const response = await fetch(edit ? "/api/participants/me" : "/api/participants", {
         method: edit ? "PATCH" : "POST",
         headers: { "Content-Type": "application/json" },
         credentials: "same-origin",
-        body: JSON.stringify({ name, avatar, categories, likes, dislikes, ...(edit ? {} : { pin, accessCode }) }),
+        body: JSON.stringify(parsed.data),
       });
       const data = await response.json().catch(() => ({}));
       if (response.status === 401) {
@@ -88,7 +94,7 @@ export function ParticipantForm({ initial, edit = false, onSaved, onRegistered }
             })}
           </div>
         </fieldset>
-        <div className="field-block"><label htmlFor="likes">Gosto de <span className="label-hint">(opcional se escolher uma marca)</span></label><Textarea id="likes" value={likes} onChange={(event) => setLikes(event.target.value)} maxLength={300} rows={3} placeholder="Ex.: ao leite, com amendoim, trufado, barra grande..." /></div>
+        <div className="field-block"><ChocolateTypeChips value={chocolateTypes} onChange={setChocolateTypes} /><label htmlFor="likes">Outras preferências (opcional)</label><Textarea className="other-preferences-text" id="likes" value={likes} onChange={event => setLikes(event.target.value)} maxLength={300} rows={2} placeholder="Ex.: com amendoim, trufado, barra grande" /></div>
         <div className="field-block"><label htmlFor="dislikes">Prefiro evitar (restrições alimentares)</label><p className="field-help" id="diet-help">Informe aqui qualquer restrição, como intolerância à lactose, alergias a amendoim ou castanhas, ou diabetes.</p><Textarea aria-describedby="diet-help" id="dislikes" value={dislikes} onChange={(event) => setDislikes(event.target.value)} maxLength={300} rows={2} placeholder="Ex.: intolerância à lactose" /></div>
       </section>
 

@@ -3,7 +3,7 @@ import { registrationDeadline } from "@/lib/server-event-config";
 import bcrypt from "bcryptjs";
 import { timingSafeEqual } from "node:crypto";
 import { db, getEvent } from "@/lib/db";
-import { jsonError, readJson } from "@/lib/http";
+import { jsonError, noStoreJson, readJson } from "@/lib/http";
 import { registerSchema, toParticipantInput } from "@/lib/validators";
 import { MIN_GIFT_VALUE } from "@/lib/constants";
 import { env } from "@/lib/env";
@@ -32,7 +32,7 @@ export async function POST(request: Request) {
       return tx.participant.create({ data: { ...toParticipantInput(parsed.data), pinHash } });
     });
     if (!participant) return Response.json({ code: "REGISTRATION_CLOSED" }, { status: 403 });
-    return Response.json({ participant: { name: participant.name }, minGiftValue: MIN_GIFT_VALUE }, { status: 201 });
+    return noStoreJson({ participant: { name: participant.name }, minGiftValue: MIN_GIFT_VALUE }, 201);
   } catch (error) {
     if (error instanceof Error && "code" in error && error.code === "P2002") {
       return jsonError("Este nome já está cadastrado.", 409);

@@ -2,9 +2,9 @@
 
 Tema de troca de chocolates, com faixa de R$ 10 a R$ 30. O título da interface usa `APP_NAME`, independentemente do nome salvo no evento.
 
-Marcas favoritas: Garoto, Cacau Show, Neugebauer, Harald, Mavalério, Peccin, Dori e Outras marcas. A lista única de chaves, rótulos e ícones genéricos fica em `src/lib/chocolate-brands.ts`; não são usados logos ou cores oficiais.
+Marcas favoritas: Garoto, Cacau Show, Neugebauer, Ferrero Rocher, Kinder, Qualquer um, Nestlé e Outras marcas. A lista única de chaves, rótulos e ícones genéricos fica em `src/lib/chocolate-brands.ts`; não são usados logos ou cores oficiais.
 
-Cadastro e edição exigem pelo menos uma marca válida ou gostos preenchidos. O campo interno continua `categories`. Na revelação, strings antigas são aceitas e chaves desconhecidas são ignoradas na interface; na edição elas não ficam selecionadas.
+Cadastro e edição exigem pelo menos uma marca válida, um tipo de chocolate ou preferências preenchidas. O campo interno continua `categories`. Na revelação, strings antigas são aceitas e chaves desconhecidas são ignoradas na interface; na edição elas não ficam selecionadas.
 
 Aplicação full stack de amigo chocolate para empresas, em português do Brasil. Cada participante informa seus gostos, recebe uma sessão segura e revela o resultado somente depois que o administrador encerra as inscrições.
 
@@ -167,3 +167,7 @@ Para testes, crie um branch/banco separado no Neon, gere uma `DATABASE_URL` pool
 O seed de demonstração só é executado por comando explícito (`npx tsx prisma/seed.ts`) e é bloqueado quando `NODE_ENV=production`. Antes do uso real, apague os dados de demonstração pelo botão **Reiniciar evento** no painel administrativo.
 
 Prazo de inscrição: 08/12/2026, às 18h00 (America/Sao_Paulo). Override opcional por `REGISTRATION_DEADLINE`, em ISO com offset explícito; valor inválido impede a inicialização. Troca prevista para 10/12/2026, às 15h00, no 7º andar. O sorteio automático ocorre no primeiro acesso aos pontos de entrada após o prazo, com ao menos três participantes, usando a mesma rotina do botão administrativo. Sem acessos, não há execução em segundo plano.
+
+Tipos de chocolate: Ao leite (`ao-leite`), Meio amargo (`meio-amargo`) e Amargo (`amargo`), com selecao multipla. O texto livre complementa as escolhas e e opcional. `qualquer-um` e exclusivo das demais marcas e aparece como "Aceita qualquer marca"; o servidor normaliza combinacoes recebidas com essa chave. Chaves antigas como `peccin` nao aparecem na exibicao e sao descartadas pelo formulario de edicao.
+
+O campo `Participant.chocolateTypes` armazena JSON em TEXT, com default `[]`. A migration aditiva `0003_add_chocolate_types` preserva cadastros existentes. Antes de iniciar a versao atualizada, execute `npx prisma generate` e `npx prisma migrate deploy`. Nao execute o seed para atualizar um evento real.

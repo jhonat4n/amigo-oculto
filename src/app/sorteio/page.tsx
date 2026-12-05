@@ -21,6 +21,6 @@ export default async function DrawPage() {
     redirect("/entrar?erro=sem-sessao");
   }
   await ensureDrawIfDue();
-  const initialProfile: ParticipantProfile = { name: participant.name, avatar: participant.avatar as AvatarKey, categories: JSON.parse(participant.categories) as string[], likes: participant.likes, dislikes: participant.dislikes ?? "" };
+  const initialProfile: ParticipantProfile = { name: participant.name, avatar: participant.avatar as AvatarKey, categories: JSON.parse(participant.categories) as string[], chocolateTypes: JSON.parse(participant.chocolateTypes ?? "[]") as string[], likes: participant.likes, dislikes: participant.dislikes ?? "" };
   return <DrawClient initialProfile={initialProfile} />;
 }

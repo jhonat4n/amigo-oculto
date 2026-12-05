@@ -1,13 +1,13 @@
-import { Candy } from "lucide-react";
+import { Candy, Shuffle } from "lucide-react";
 
 export const CHOCOLATE_BRANDS = [
   { key: "garoto", label: "Garoto", icon: Candy },
   { key: "cacau-show", label: "Cacau Show", icon: Candy },
   { key: "neugebauer", label: "Neugebauer", icon: Candy },
-  { key: "harald", label: "Harald", icon: Candy },
-  { key: "mavalerio", label: "Mavalério", icon: Candy },
-  { key: "peccin", label: "Peccin", icon: Candy },
-  { key: "dori", label: "Dori", icon: Candy },
+  { key: "ferrero-rocher", label: "Ferrero Rocher", icon: Candy },
+  { key: "kinder", label: "Kinder", icon: Candy },
+  { key: "qualquer-um", label: "Qualquer um", icon: Shuffle },
+  { key: "nestle", label: "Nestlé", icon: Candy },
   { key: "outras-marcas", label: "Outras marcas", icon: Candy },
 ] as const;
 
@@ -18,5 +18,19 @@ export function knownChocolateBrands(keys: readonly string[]) {
 }
 
 export function chocolateBrandLabels(keys: readonly string[]) {
+  if (keys.includes("qualquer-um")) return "Aceita qualquer marca";
   return knownChocolateBrands(keys).map(brand => brand.label).join(" · ");
+}
+
+export function normalizeChocolateBrands(keys: readonly string[]) {
+  return keys.includes("qualquer-um") ? ["qualquer-um"] : [...keys];
+}
+
+export function editableChocolateBrands(keys: readonly string[]) {
+  return normalizeChocolateBrands(knownChocolateBrands(keys).map(brand => brand.key));
+}
+
+export function toggleChocolateBrand(keys: readonly string[], key: string) {
+  if (keys.includes(key)) return keys.filter(item => item !== key);
+  return key === "qualquer-um" ? [key] : [...keys.filter(item => item !== "qualquer-um"), key];
 }

@@ -151,8 +151,8 @@ describe("regras das APIs", () => {
     const body = await (await POST(sameOriginRequest("/api/draw/reveal"))).json();
     const { revealResponseSchema } = await import("@/lib/reveal-schema");
     expect(revealResponseSchema.safeParse(body).success).toBe(true);
-    expect(body.recipient).toEqual({ name: "Bruno", avatar: "panda", categories: ["Games"], likes: "Jogos", dislikes: null });
-    expect(Object.keys(body.recipient).sort()).toEqual(["avatar", "categories", "dislikes", "likes", "name"]);
+    expect(body.recipient).toEqual({ name: "Bruno", avatar: "panda", categories: ["Games"], chocolateTypes: [], likes: "Jogos", dislikes: null });
+    expect(Object.keys(body.recipient).sort()).toEqual(["avatar", "categories", "chocolateTypes", "dislikes", "likes", "name"]);
     expect(JSON.stringify(body)).not.toContain("giftToId");
     expect(JSON.stringify(body)).not.toContain("pinHash");
   });
@@ -231,20 +231,22 @@ describe("regras das APIs", () => {
     getEvent.mockResolvedValue({ status: "REGISTRATION" });
     mockedDb.participant.create.mockResolvedValue({ name: "Ana Souza" });
     const { POST } = await import("@/app/api/participants/route");
-    const request = sameOriginRequest("/api/participants", { method: "POST", body: JSON.stringify({ name: "Ana Souza", avatar: "panda", categories: ["garoto"], likes: "Romances", dislikes: "", pin: "123456", accessCode: "test-company-code" }) });
+    const request = sameOriginRequest("/api/participants", { method: "POST", body: JSON.stringify({ name: "Ana Souza", avatar: "panda", categories: ["garoto", "qualquer-um"], chocolateTypes: ["amargo"], likes: "Romances", dislikes: "", pin: "123456", accessCode: "test-company-code" }) });
     const response = await POST(request);
     expect(response.status).toBe(201);
+    expect(response.headers.get("Cache-Control")).toBe("no-store");
     expect(setParticipantSession).not.toHaveBeenCalled();
-    expect(mockedDb.participant.create).toHaveBeenCalledWith(expect.objectContaining({ data: expect.objectContaining({ avatar: "panda" }) }));
+    expect(mockedDb.participant.create).toHaveBeenCalledWith(expect.objectContaining({ data: expect.objectContaining({ avatar: "panda", categories: '["qualquer-um"]', chocolateTypes: '["amargo"]' }) }));
   });
 
   it("não expõe avatares no painel administrativo", async () => {
     isAdmin.mockResolvedValue(true);
-    mockedDb.participant.findMany.mockResolvedValue([{ id: "p1", name: "Ana", avatar: "panda", revealedAt: null }]);
+    mockedDb.participant.findMany.mockResolvedValue([{ id: "p1", name: "Ana", avatar: "panda", chocolateTypes: '["amargo"]', revealedAt: null }]);
     const { GET } = await import("@/app/api/admin/participants/route");
     const body = await (await GET()).json();
     expect(body.participants).toEqual([{ id: "p1", name: "Ana", revealed: false }]);
     expect(JSON.stringify(body)).not.toContain("panda");
+    expect(JSON.stringify(body)).not.toContain("chocolateTypes");
   });
 
   it("usa a identidade da sessão e ignora participantId enviado pelo cliente", async () => {
@@ -254,11 +256,11 @@ describe("regras das APIs", () => {
     const { PATCH } = await import("@/app/api/participants/me/route");
     const request = sameOriginRequest("/api/participants/me", {
       method: "PATCH",
-      body: JSON.stringify({ participantId: "participant-b", name: "Ana Souza", categories: ["garoto"], likes: "Romances", dislikes: "" }),
+      body: JSON.stringify({ participantId: "participant-b", name: "Ana Souza", categories: ["garoto"], chocolateTypes: ["ao-leite"], likes: "Romances", dislikes: "" }),
     });
     const response = await PATCH(request);
     expect(response.status).toBe(200);
-    expect(mockedDb.participant.update).toHaveBeenCalledWith(expect.objectContaining({ where: { id: "participant-a" } }));
+    expect(mockedDb.participant.update).toHaveBeenCalledWith(expect.objectContaining({ where: { id: "participant-a" }, data: expect.objectContaining({ chocolateTypes: '["ao-leite"]' }) }));
   });
 
   it("retorna 401 nas rotas de participante sem sessão", async () => {
@@ -301,4 +303,27 @@ describe("regras das APIs", () => {
     expect(response.status).toBe(200);
     expect((await response.json()).participant.name).toBe("Ana");
   });
+  it.each([undefined, '["ao-leite","amargo"]'])("DTO proprio inclui apenas seus tipos: %s", async types => {
+    requireParticipant.mockResolvedValue({ name: "Ana", avatar: "panda", categories: "[]", chocolateTypes: types, likes: "", dislikes: null, pinHash: "secret" });
+    const { GET } = await import("@/app/api/participants/me/route");
+    const response = await GET();
+    expect(response.headers.get("Cache-Control")).toBe("no-store");
+    const body = await response.json();
+    expect(body.participant.chocolateTypes).toEqual(types ? ["ao-leite", "amargo"] : []);
+    expect(body.participant).not.toHaveProperty("pinHash");
+  });
+
+  it.each(["reveal", "me"])("retorna tipos somente do sorteado em %s", async endpoint => {
+    const { encryptAssignment } = await import("@/lib/assignment-crypto");
+    requireParticipant.mockResolvedValue({ id: "participant-a", chocolateTypes: '["amargo"]' });
+    getEvent.mockResolvedValue({ status: "DRAWN", minGiftValue: 10 });
+    mockedDb.participant.findUnique.mockResolvedValueOnce({ id: "participant-a", giftToCiphertext: encryptAssignment("participant-b"), revealedAt: new Date() }).mockResolvedValueOnce({ name: "Bruno", avatar: "panda", categories: "[]", chocolateTypes: '["ao-leite"]', likes: "Trufado", dislikes: null });
+    const response = endpoint === "reveal" ? await (await import("@/app/api/draw/reveal/route")).POST(sameOriginRequest("/api/draw/reveal")) : await (await import("@/app/api/draw/me/route")).GET();
+    expect(response.headers.get("Cache-Control")).toBe("no-store");
+    const body = await response.json();
+    expect(body.recipient.chocolateTypes).toEqual(["ao-leite"]);
+    expect(JSON.stringify(body)).not.toContain('"amargo"');
+    expect(mockedDb.participant.findUnique).toHaveBeenLastCalledWith(expect.objectContaining({ where: { id: "participant-b" }, select: expect.objectContaining({ chocolateTypes: true }) }));
+  });
+
 });

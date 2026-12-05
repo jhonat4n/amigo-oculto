@@ -5,8 +5,8 @@ import { isSameOrigin, logRouteError, noStoreError, noStoreJson } from "@/lib/ht
 import { decryptAssignment } from "@/lib/assignment-crypto";
 import { makeRevealResponse } from "@/lib/reveal-schema";
 
-function serialize(participant: { name: string; avatar: string; categories: string; likes: string; dislikes: string | null }, minGiftValue: number) {
-  return makeRevealResponse({ name: participant.name, avatar: participant.avatar, categories: JSON.parse(participant.categories) as string[], likes: participant.likes, dislikes: participant.dislikes }, minGiftValue);
+function serialize(participant: { name: string; avatar: string; categories: string; chocolateTypes?: string; likes: string; dislikes: string | null }, minGiftValue: number) {
+  return makeRevealResponse({ name: participant.name, avatar: participant.avatar, categories: JSON.parse(participant.categories) as string[], chocolateTypes: JSON.parse(participant.chocolateTypes ?? "[]") as string[], likes: participant.likes, dislikes: participant.dislikes }, minGiftValue);
 }
 
 export async function POST(request: Request) {
@@ -19,7 +19,7 @@ export async function POST(request: Request) {
     if (event.status !== "DRAWN") return noStoreError("O sorteio ainda não foi liberado.", 409);
     const current = await db.participant.findUnique({ where: { id: participant.id }, select: { id: true, giftToCiphertext: true, revealedAt: true } });
     if (!current?.giftToCiphertext) return noStoreError("Seu resultado ainda não está disponível.", 404);
-    const recipient = await db.participant.findUnique({ where: { id: decryptAssignment(current.giftToCiphertext) }, select: { name: true, avatar: true, categories: true, likes: true, dislikes: true } });
+    const recipient = await db.participant.findUnique({ where: { id: decryptAssignment(current.giftToCiphertext) }, select: { name: true, avatar: true, categories: true, chocolateTypes: true, likes: true, dislikes: true } });
     if (!recipient) return noStoreError("Seu resultado ainda não está disponível.", 404);
     if (!current.revealedAt) await db.participant.update({ where: { id: participant.id }, data: { revealedAt: new Date() } });
     return noStoreJson(serialize(recipient, event.minGiftValue));

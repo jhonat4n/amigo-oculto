@@ -1,0 +1,90 @@
+FASE 27 - QUALQUER UM E TIPOS DE CHOCOLATE
+
+Implementacao
+- Nenhuma skill de UI foi invocada. Reutilizados Chip, Textarea, Input e Alert. Mantidos os quatro passos, o tema e a estrutura compacta.
+- Peccin foi substituida na mesma posicao (indice5) por qualquer-um / Qualquer um, com Shuffle. As outras sete opcoes mantem suas posicoes.
+- toggleChocolateBrand e compartilhado por cadastro e edicao: Qualquer um remove as demais marcas; qualquer outra escolha remove Qualquer um. No Zod, normalizeChocolateBrands normaliza entradas com qualquer-um para somente essa chave.
+- Revisao e resultado mostram Aceita qualquer marca. editableChocolateBrands descarta marcas removidas no estado inicial e novamente antes de enviar a edicao. Chaves antigas como peccin e outras removidas nao aparecem na exibicao.
+- A regra minima continua obrigatoria: se um perfil antigo tinha SOMENTE marca removida, nenhum tipo e nenhum texto, ele precisa escolher uma preferencia valida ao editar. Nenhuma preferencia foi inventada ou convertida automaticamente para Qualquer um.
+- chocolate-types.ts centraliza chave, rotulo e valor: ao-leite/Ao leite; meio-amargo/Meio amargo; amargo/Amargo. Chips de selecao multipla em Gosto de; texto opcional em Outras preferencias (opcional), placeholder pedido e duas linhas.
+- Cadastro, wizard e edicao usam o schema Zod compartilhado: uma marca OU um tipo OU texto sanitizado. Mensagem: Informe ao menos uma marca, um tipo de chocolate ou uma preferencia. Na interface a mensagem possui os acentos corretos.
+- chocolateTypes aceita somente as tres chaves, rejeita repeticoes e desconhecidas, default=[] para pedidos antigos. Armazenamento JSON em TEXT, assim como categories.
+- O DTO proprio e a pagina /sorteio recebem os proprios tipos. Somente as consultas privadas de revelacao selecionam os tipos do destinatario. O contrato da revelacao continua strict e acrescenta chocolateTypes com default=[] quando ausente.
+- Rotas administrativas e listagens nao foram alteradas para selecionar/expor os tipos. Testes confirmam a ausencia do campo no DTO administrativo.
+- Cache-Control:no-store mantido nas leituras privadas/revelacao e aplicado tambem as respostas de sucesso do cadastro e da edicao, sem ampliar seus campos permitidos.
+- Revisao: marcas, tipos, texto livre e restricoes. Resultado: tipos e, abaixo, texto livre no bloco Gosta de; alerta de restricoes preservado. Espera: resumo das preferencias proprias e os mesmos campos na edicao.
+- Seed atualizado, mas NAO executado. Nenhuma alteracao em Sattolo, criptografia, PIN, rate limit, prazo, timer, sessoes ou CSP/nonce.
+
+Migration
+Arquivo: prisma/migrations/0003_add_chocolate_types/migration.sql
+SQL exato:
+ALTER TABLE "Participant" ADD COLUMN "chocolateTypes" TEXT NOT NULL DEFAULT '[]';
+
+Schema: chocolateTypes String @default("[]"). Nenhuma coluna anterior foi removida/alterada; registros existentes recebem o JSON vazio pelo default. A migration NAO foi aplicada ao banco neste ambiente sem internet.
+
+Comandos locais antes de usar a nova versao
+1. Pare o servidor de desenvolvimento e outros processos da aplicacao que mantem o engine Prisma aberto.
+2. Na raiz do projeto, execute:
+npx prisma generate
+npx prisma migrate deploy
+3. Reinicie a aplicacao somente depois dos comandos concluirem. O deploy precisa de acesso ao banco configurado. Nao use seed, migrate reset ou db push para esta atualizacao.
+
+Prisma neste ambiente
+A tentativa de generate normal e a tentativa com permissao fora do sandbox falharam com EPERM no rename de query_engine-windows.dll.node, arquivo em uso. Os artefatos gerados pelo Prisma no ambiente ja contem o novo campo e permitiram typecheck e build; nenhum tipo Prisma foi criado/editado manualmente. Mesmo assim o comando nao concluiu com sucesso, portanto reexecute os dois comandos acima localmente. O sucesso de tipos/build nao comprova aplicacao da migration.
+
+Layout e verificacao local
+- .chocolate-type-chips: flex sem wrap, gap4px. Chips com largura natural, padding6px, altura36px, fonte13px; aria-pressed vem do Chip existente e o foco visivel foi mantido.
+- Duas textareas de duas linhas na etapa Gostos; min-height60px. Espacamento da etapa8px e margem entre tipos/texto4px. A mudanca de linhas no campo de restricoes e apenas visual; seus textos formais, placeholder e limites permanecem iguais.
+- A area rolavel mobile existente foi preservada. Nenhuma nova altura fixa no desktop.
+- Verificado em Edge headless local, sem pacote adicional, em360x640 e1366x768 nos dois temas. Tipos ficaram na mesma linha (mesmo top para os tres chips); selecionados Ao leite + Meio amargo simultaneamente; Qualquer um ficou sozinho apos clicar com outra marca marcada.
+- Gostos no celular: pagina360x640, area interna rolavel e botoes fora dela. Desktop: pagina1366x768, sem rolagem da pagina ou horizontal; cartao termina em aproximadamente750.6px. A primeira verificacao revelou excesso de altura e motivou a compactacao acima.
+- Nenhuma excecao JS, violacao CSP ou erro de hidratacao registrado nas telas inspecionadas. Sem cadastro real ou login com credenciais reais nessa verificacao.
+- Evidencias locais ignoradas pelo Git: coverage/phase27/results.json e imagens PNG. O perfil de teste ficou em coverage/phase27-browser.
+
+Testes
+- npm run typecheck: aprovado.
+- npm test: aprovado.
+- npm run test:vitest:122 testes aprovados em12 arquivos.
+- npm run lint: aprovado.
+- npm run build: bloqueado na geracao do Prisma por EPERM.
+- npx --no-install next build com NEXT_BUILD_DIR=.next-verify, telemetria desligada e proxy local fechado: aprovado (tipos, lint e14 paginas). Verificacao final repetida apos a compactacao.
+- Testes novos cobrem posicao/chaves, exclusividade cliente e normalizacao servidor, cada tipo e combinacoes, duplicados/desconhecidos, regra alternativa, payload e serializacao, defaults legados, marcas antigas na edicao e privacidade dos DTOs.
+
+Checklist manual
+[ ] Aplicar migration e gerar Prisma Client conforme comandos acima, antes de iniciar a versao atualizada.
+[ ] Cadastro: marcar uma marca e depois Qualquer um; somente Qualquer um deve ficar selecionado. Marcar outra marca deve remove-lo.
+[ ] Cadastrar escolhendo somente tipo(s), somente marca ou somente texto. Todos vazios devem impedir o avanco com a mensagem pedida.
+[ ] Escolher Ao leite + Meio amargo e acrescentar texto; conferir Revisao e persistencia depois de entrar.
+[ ] Editar perfil antigo sem chocolateTypes e com peccin: nao exibir a chave removida, nao envia-la; escolher uma preferencia se todas as anteriores foram removidas e o texto estiver vazio.
+[ ] Tela de espera: resumo com marcas, tipos e preferencias; edicao com os mesmos controles.
+[ ] Revelacao: Aceita qualquer marca quando aplicavel; tipos acima do texto livre no bloco Gosta de; restricoes destacadas como antes.
+[ ] Conferir que a revelacao de cada conta mostra SOMENTE seu destinatario, e que admin/listagens nao mostram tipos.
+[ ] Temas claro/escuro em360px e1366x768: tres chips na mesma linha, foco visivel, selecao multipla e botoes do wizard sem cobrir campos.
+[ ] Repetir em aparelho com teclado virtual real e conferir console/CSP.
+
+Arquivos desta fase
+README.md
+prisma/schema.prisma
+prisma/seed.ts
+src/app/api/draw/me/route.ts
+src/app/api/draw/reveal/route.ts
+src/app/api/participants/me/route.ts
+src/app/api/participants/route.ts
+src/app/globals.css
+src/app/sorteio/page.tsx
+src/components/draw/DrawClient.tsx
+src/components/forms/ParticipantForm.tsx
+src/components/forms/wizard/RegistrationWizard.tsx
+src/components/forms/wizard/steps.ts
+src/lib/chocolate-brands.ts
+src/lib/reveal-schema.ts
+src/lib/validators.ts
+tests/api.test.ts
+tests/wizard.test.ts
+src/lib/chocolate-types.ts
+src/components/forms/ChocolateTypeChips.tsx
+prisma/migrations/0003_add_chocolate_types/migration.sql
+tests/chocolate-preferences.test.ts
+docs/relatorio-fase-27.txt
+
+Observacao: globals.css/layout.tsx e outras alteracoes das fases anteriores ja estavam presentes no workspace. A mudanca de fundo/viewport da fase26 foi preservada; layout.tsx nao foi alterado nesta fase.

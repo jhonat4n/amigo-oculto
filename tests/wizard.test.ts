@@ -5,7 +5,7 @@ import { STEP_LABELS, errorDestination, fieldStep, nextStep, previousStep, regis
 import { PIN_LENGTH } from "@/lib/constants";
 import { registerSchema } from "@/lib/validators";
 
-const valid: WizardData = { name: "Ana Souza", avatar: "raposa", categories: ["garoto"], likes: "Romances", dislikes: "", accessCode: "empresa", pin: "1".repeat(PIN_LENGTH), confirmPin: "1".repeat(PIN_LENGTH) };
+const valid: WizardData = { name: "Ana Souza", avatar: "raposa", categories: ["garoto"], chocolateTypes: [], likes: "Romances", dislikes: "", accessCode: "empresa", pin: "1".repeat(PIN_LENGTH), confirmPin: "1".repeat(PIN_LENGTH) };
 
 describe("wizard de cadastro", () => {
   it("combina nome e avatar no Perfil e preserva as quatro etapas", () => {
@@ -75,7 +75,7 @@ describe("wizard de cadastro", () => {
   });
   it("envia apenas o contrato original, sem confirmação de PIN", () => {
     const payload = registrationPayload(valid);
-    expect(Object.keys(payload).sort()).toEqual(["name", "avatar", "categories", "likes", "dislikes", "pin", "accessCode"].sort());
+    expect(Object.keys(payload).sort()).toEqual(["name", "avatar", "categories", "chocolateTypes", "likes", "dislikes", "pin", "accessCode"].sort());
     expect(payload).not.toHaveProperty("confirmPin");
     expect(registerSchema.safeParse(payload).success).toBe(true);
   });

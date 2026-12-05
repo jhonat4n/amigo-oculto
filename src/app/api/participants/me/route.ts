@@ -20,11 +20,11 @@ export async function PATCH(request: Request) {
     return tx.participant.update({ where: { id: participant.id }, data: toParticipantInput(parsed.data) });
   });
   if (!updated) return Response.json({ code: "REGISTRATION_CLOSED" }, { status: 403 });
-  return Response.json({ participant: { name: updated.name, avatar: updated.avatar } });
+  return noStoreJson({ participant: { name: updated.name, avatar: updated.avatar } });
 }
 
 export async function GET() {
   const participant = await getSessionParticipant();
   if (!participant) return sessionInvalidResponse();
-  return noStoreJson({ participant: { name: participant.name, avatar: participant.avatar, categories: JSON.parse(participant.categories), likes: participant.likes, dislikes: participant.dislikes ?? "" } });
+  return noStoreJson({ participant: { name: participant.name, avatar: participant.avatar, categories: JSON.parse(participant.categories), chocolateTypes: JSON.parse(participant.chocolateTypes ?? "[]") as string[], likes: participant.likes, dislikes: participant.dislikes ?? "" } });
 }

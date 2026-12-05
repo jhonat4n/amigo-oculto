@@ -3,10 +3,10 @@ import type { AvatarKey } from "../../../lib/constants";
 
 export const STEP_LABELS = ["Perfil", "Gostos", "Acesso", "Revisão"] as const;
 export type Step = 0 | 1 | 2 | 3;
-export type WizardData = { name: string; avatar: AvatarKey; categories: string[]; likes: string; dislikes: string; accessCode: string; pin: string; confirmPin: string };
+export type WizardData = { name: string; avatar: AvatarKey; categories: string[]; chocolateTypes: string[]; likes: string; dislikes: string; accessCode: string; pin: string; confirmPin: string };
 export type Field = keyof WizardData;
 export type Errors = Partial<Record<Field, string>>;
-const fields: Field[][] = [["name", "avatar"], ["categories", "likes", "dislikes"], ["accessCode", "pin", "confirmPin"]];
+const fields: Field[][] = [["name", "avatar"], ["categories", "chocolateTypes", "likes", "dislikes"], ["accessCode", "pin", "confirmPin"]];
 export function fieldStep(field: Field): Step { return fields.findIndex(group => group.includes(field)) as Step; }
 
 // Run the shared schema, filtering issues to the current step, including refinements.
@@ -35,6 +35,6 @@ export function errorDestination(message: string): { step: Step; field?: Field }
   return { step: 3 };
 }
 export function registrationPayload(data: WizardData) {
-  const { name, avatar, categories, likes, dislikes, pin, accessCode } = data;
-  return { name, avatar, categories, likes, dislikes, pin, accessCode };
+  const { name, avatar, categories, chocolateTypes, likes, dislikes, pin, accessCode } = data;
+  return { name, avatar, categories, chocolateTypes, likes, dislikes, pin, accessCode };
 }

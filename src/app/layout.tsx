@@ -2,7 +2,7 @@ import { EventTimer } from "@/components/EventTimer";
 import { now } from "@/lib/event-config";
 import { registrationDeadline } from "@/lib/server-event-config";
 import { APP_NAME } from "@/lib/constants";
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import { cookies } from "next/headers";
 import { Inter, Playfair_Display } from "next/font/google";
 import "./globals.css";
@@ -18,6 +18,12 @@ export const metadata: Metadata = {
 };
 
 export const dynamic = "force-dynamic";
+
+export async function generateViewport(): Promise<Viewport> {
+  const theme = (await cookies()).get("theme")?.value;
+  // Same base colors as --background-deep in globals.css.
+  return { themeColor: theme === "light" ? "#f4e5cf" : "#160d09" };
+}
 
 export default async function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   const themeCookie = (await cookies()).get("theme")?.value;

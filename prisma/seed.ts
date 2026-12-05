@@ -11,12 +11,12 @@ async function main() {
   await db.participant.deleteMany();
   await db.event.upsert({ where: { id: 1 }, update: { status: "REGISTRATION", minGiftValue: MIN_GIFT_VALUE }, create: { id: 1, name: "Amigo chocolate", minGiftValue: MIN_GIFT_VALUE } });
   const participants = [
-    ["Ana Souza", "ana-souza", ["garoto", "neugebauer"], "Chocolate ao leite", "Alergia a castanhas"],
-    ["Bruno Lima", "bruno-lima", ["harald", "peccin"], "Chocolate meio amargo", "Nada muito doce"],
-    ["Carla Mendes", "carla-mendes", ["cacau-show", "mavalerio"], "Trufas e barras", ""],
+    ["Ana Souza", "ana-souza", ["garoto", "neugebauer"], ["ao-leite"], "Chocolate ao leite", "Alergia a castanhas"],
+    ["Bruno Lima", "bruno-lima", ["qualquer-um"], ["meio-amargo", "amargo"], "Chocolate meio amargo", "Nada muito doce"],
+    ["Carla Mendes", "carla-mendes", ["cacau-show", "kinder"], [], "Trufas e barras", ""],
   ] as const;
-  for (const [name, nameKey, categories, likes, dislikes] of participants) {
-    await db.participant.create({ data: { name, nameKey, categories: JSON.stringify(categories), likes, dislikes: dislikes || null, pinHash: await bcrypt.hash("123456", 12) } });
+  for (const [name, nameKey, categories, chocolateTypes, likes, dislikes] of participants) {
+    await db.participant.create({ data: { name, nameKey, chocolateTypes: JSON.stringify(chocolateTypes), categories: JSON.stringify(categories), likes, dislikes: dislikes || null, pinHash: await bcrypt.hash("123456", 12) } });
   }
 }
 

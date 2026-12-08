@@ -1,5 +1,3 @@
-import { registrationClosed } from "@/lib/event-config";
-import { registrationDeadline } from "@/lib/server-event-config";
 import { db, getEvent } from "@/lib/db";
 import { getSessionParticipant, sessionInvalidResponse } from "@/lib/auth";
 import { isSameOrigin, jsonError, noStoreJson, readJson } from "@/lib/http";
@@ -10,13 +8,13 @@ export async function PATCH(request: Request) {
   const participant = await getSessionParticipant();
   if (!participant) return sessionInvalidResponse();
   const event = await getEvent();
-  if (event.status !== "REGISTRATION" || registrationClosed(registrationDeadline())) return Response.json({ code: "REGISTRATION_CLOSED" }, { status: 403 });
+  if (event.status !== "REGISTRATION") return Response.json({ code: "REGISTRATION_CLOSED" }, { status: 403 });
 
   const parsed = updateParticipantSchema.safeParse(await readJson(request));
   if (!parsed.success) return jsonError(parsed.error.issues[0]?.message || "Dados inválidos.");
   const updated = await db.$transaction(async tx => {
     const writable = await tx.event.updateMany({ where: { id: event.id, status: "REGISTRATION" }, data: { status: "REGISTRATION" } });
-    if (!writable.count || registrationClosed(registrationDeadline())) return null;
+    if (!writable.count) return null;
     return tx.participant.update({ where: { id: participant.id }, data: toParticipantInput(parsed.data) });
   });
   if (!updated) return Response.json({ code: "REGISTRATION_CLOSED" }, { status: 403 });

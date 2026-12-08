@@ -6,13 +6,10 @@ import { useRouter } from "next/navigation";
 import { RegistrationWizard } from "@/components/forms/wizard/RegistrationWizard";
 import { ParticipantSessionCard, type SessionParticipant } from "@/components/ParticipantSessionCard";
 import { HomeInformation } from "./HomeInformation";
-import { useEventTiming } from "./EventTimer";
-import { registrationClosedMessage } from "@/lib/event-config";
 import { ScreenHeader } from "@/components/ui/ScreenHeader";
 
-export function HomeClient({ initialParticipant }: { initialParticipant: SessionParticipant | null }) {
+export function HomeClient({ initialParticipant, registrationClosed = false }: { initialParticipant: SessionParticipant | null; registrationClosed?: boolean }) {
   const router = useRouter();
-  const { closed, deadline } = useEventTiming();
 
   if (initialParticipant) {
     return <main className="auth-shell"><ScreenHeader showLogin /><ParticipantSessionCard participant={initialParticipant} /></main>;
@@ -29,7 +26,7 @@ export function HomeClient({ initialParticipant }: { initialParticipant: Session
       <div className="home-grid">
         <HomeInformation />
         <section className="ui-card wizard-card" aria-label="Entre na brincadeira: cadastro">
-          {closed ? <div className="closed-registration"><HomeInformation triggerOnly /><h2>Inscrições encerradas</h2><p>{registrationClosedMessage(deadline)}</p><Link className="ui-button ui-button-primary" href="/entrar">Entrar com meu PIN</Link></div> : <RegistrationWizard onRegistered={(name) => router.push(`/entrar?cadastro=sucesso&nome=${encodeURIComponent(name)}`)} />}
+          {registrationClosed ? <div className="closed-registration"><HomeInformation triggerOnly /><h2>Inscrições encerradas</h2><p>As inscrições foram encerradas pelo organizador.</p><Link className="ui-button ui-button-primary" href="/entrar">Entrar com meu PIN</Link></div> : <RegistrationWizard onRegistered={(name) => router.push(`/entrar?cadastro=sucesso&nome=${encodeURIComponent(name)}`)} />}
         </section>
       </div>
     </main>

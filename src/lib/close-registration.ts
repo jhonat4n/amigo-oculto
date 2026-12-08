@@ -1,8 +1,7 @@
 import { db, getEvent } from "./db";
 import { createAssignments } from "./draw/sattolo";
 import { encryptAssignment } from "./assignment-crypto";
-import { now, registrationClosed, type Clock } from "./event-config";
-import { registrationDeadline } from "./server-event-config";
+import { now, type Clock } from "./event-config";
 
 // O lock condicional pertence à mesma transação das atribuições: concorrentes
 // aguardam o commit e reavaliam o status, inclusive entre processos distintos.
@@ -26,7 +25,9 @@ export async function closeRegistration() {
   });
 }
 
-export async function ensureDrawIfDue(clock: Clock = now) {
-  if (!registrationClosed(registrationDeadline(), clock)) return;
-  return closeRegistration();
+// Sorteio automático DESATIVADO: o sorteio só é gerado quando o organizador encerra
+// as inscrições manualmente no painel admin (closeRegistration).
+export async function ensureDrawIfDue(clock: Clock = now): Promise<Awaited<ReturnType<typeof closeRegistration>> | undefined> {
+  void clock;
+  return undefined;
 }

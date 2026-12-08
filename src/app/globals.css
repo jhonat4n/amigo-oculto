@@ -491,7 +491,7 @@ body:has(.timer-popover:popover-open) { --timer-space: 152px; }
   .wizard-content .avatar-picker { grid-template-columns: repeat(4,minmax(0,1fr)); }
 }
 @media (max-width:767px) {
-  :root { --timer-space: calc(32px + env(safe-area-inset-top)); }
+  :root { --timer-space: 0px; }
   .timer-display { inset: 0 0 auto; height: var(--timer-space); display: flex; justify-content: center; padding-top: env(safe-area-inset-top); }
   .timer-pill-target { min-height: 32px; }
   .timer-pill { height: 30px; font-size: 12px; padding: 0 12px; }

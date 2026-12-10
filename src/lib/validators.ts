@@ -44,6 +44,7 @@ export const loginSchema = z.object({
 export const adminLoginSchema = z.object({ password: z.string().min(1) });
 
 export const resetSchema = z.object({ confirmation: z.literal("RESETAR") });
+export const reopenSchema = z.object({ confirmation: z.literal("REABRIR") });
 
 export function toParticipantInput(input: { name: string; avatar: string; categories: string[]; chocolateTypes?: string[]; likes: string; dislikes?: string }) {
   return {
